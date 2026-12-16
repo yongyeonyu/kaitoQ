@@ -243,6 +243,9 @@ final class GameModel: ObservableObject {
     private var staffIdleTicks: [Int] = []
     /// 하품 표시 상태(원작 0xc3e=1·0xc40=-1). 피로 레벨이 5 미만으로 내려가면 해제된다.
     private var staffYawned: [Bool] = []
+    /// 5700 컨디션 대사의 등급·변형(형사별로 등급이 바뀔 때만 변형을 새로 고른다 — 매 틱 문구가 뒤바뀌지 않게).
+    private var staffCondTier: [Int] = []
+    private var staffCondVariant: [Int] = []
     /// 원작 형사 불화 이벤트(seg11:0x8158) 굴림 버킷 — 30분에 1회.
     private var lastBanterBucket: Int = -1
 
@@ -355,6 +358,7 @@ final class GameModel: ObservableObject {
             mech = m
         }
         fatigueWarnTimers = Array(repeating: 0, count: max(library.data.staff.count, 1))
+        syncStaminaFromFatigue()
         if snapshot == nil && Rules.startJamMinutes.upperBound > 0 {
             jamUntil = Int.random(in: Rules.startJamMinutes)
             wasJammed = true
@@ -421,7 +425,7 @@ final class GameModel: ObservableObject {
         processTransit()
         processLifetimes()
         processStaff(minutes: minutes)
-        processStaffRemarks()
+        processStaffRemarks(minutes: minutes)
         processThief(minutes: minutes)
         processUnderlings(minutes: minutes)
         processCheckpoint(minutes: minutes)
@@ -475,13 +479,41 @@ final class GameModel: ObservableObject {
     /// 원작 가속기 Ctrl+Q(0x8010) → 명령 32784 '괴도 표시 바꿈': 지도 위 Q 마커 표시를 전환.
     func toggleQMarker() { qFaceMarker.toggle() }
 
+    /// 원작 속도표(DET.EXE autodata 0x224: [간격 ms, 스텝]) — gamedata.json `speedTable`, 없으면 기본값.
+    private var speedTableRows: [[Int]] {
+        if let t = library.data.speedTable, !t.isEmpty { return t }
+        return [[500, 1], [250, 1], [200, 1], [100, 1], [100, 2], [100, 4]]
+    }
+
+    /// 원작 속도표 기준 초당 업데이트(타이머 틱) 횟수 = 1000 / 간격ms.
+    /// 500→2, 250→4, 200→5, 100→10 (고속·최고속도 간격 100ms이므로 초당 10회, 게임시계만 스텝 2·4로 빨라진다).
+    var speedTicksPerSecond: Double {
+        let rows = speedTableRows
+        let i = min(max(speedIndex, 0), rows.count - 1)
+        return 1000.0 / Double(max(rows[i][0], 1))
+    }
+
+    /// 이번 `advance(minutes:)` 가 진행한 게임 분에 해당하는 원작 업데이트 횟수.
+    /// 원작: 업데이트 1회 = 간격ms마다 1회, 게임시계는 업데이트당 스텝(1·2·4)분 → 분당 업데이트 = (1000/간격) / 초당분.
+    /// 결과: 최저속~표준2 = 게임 1분당 1업데이트, 고속 = 0.5, 최고속 = 0.25.
+    private func fatigueUpdates(forMinutes minutes: Double) -> Double {
+        let rows = speedTableRows
+        let i = min(max(speedIndex, 0), rows.count - 1)
+        let interval = Double(max(rows[i][0], 1))
+        let mults = library.data.speedMultipliers
+        let mult = Double(mults.isEmpty ? 1 : mults[min(i, mults.count - 1)])
+        return max(0, minutes) * (1000.0 / interval) / max(mult, 1)
+    }
+
     /// 원작 속도표(DET.EXE 0x224: 간격 ms·스텝)에 따른 현재 단계 설명.
     var speedDetail: String {
-        let table = [[500, 1], [250, 1], [200, 1], [100, 1], [100, 2], [100, 4]]
-        let i = min(max(speedIndex, 0), table.count - 1)
+        let rows = speedTableRows
+        let i = min(max(speedIndex, 0), rows.count - 1)
+        let interval = rows[i][0]
+        let step = rows[i].count > 1 ? rows[i][1] : 1
         let mults = library.data.speedMultipliers
         let perSec = mults.isEmpty ? 0 : mults[min(i, mults.count - 1)]
-        return "간격 \(table[i][0])ms · 스텝 \(table[i][1]) → 초당 \(perSec)틱"
+        return "간격 \(interval)ms · 스텝 \(step) → 초당 \(Int(speedTicksPerSecond.rounded()))틱 · 초당 \(perSec)분"
     }
 
     // MARK: 노드 / 라벨 도우미
@@ -823,18 +855,23 @@ final class GameModel: ObservableObject {
     func debugLogFatigue() {
         debugSkipEvents()
         let maxMs = Int(def(0)?.idleMs ?? 1)
-        print("[FATIGUE] staff=\(staffName(0)) maxMs=\(maxMs) yawnCount=\(def(0)?.yawnCount ?? 0) tipRate=\(def(0)?.tipRate ?? 0) confessRate=\(def(0)?.confessRate ?? 0)")
+        let head = "[FATIGUE] staff=\(staffName(0)) maxMs=\(maxMs) yawnCount=\(def(0)?.yawnCount ?? 0) tipRate=\(def(0)?.tipRate ?? 0) confessRate=\(def(0)?.confessRate ?? 0)"
+        print(head); NSLog("%@", head)
         var lastRemark = ""
-        for _ in 0..<70 {
-            advance(minutes: 1)
+        let mults = library.data.speedMultipliers
+        let tickMinutes = Double(mults.isEmpty ? 1 : mults[min(speedIndex, mults.count - 1)])
+        for _ in 0..<140 {
+            advance(minutes: tickMinutes)
             guard phase == .playing else { print("[FATIGUE] phase ended"); break }
             let r = staffRemark.map { "[\($0.staff)] \($0.text)\($0.yawn ? " (yawn)" : "")" } ?? "-"
             if r != lastRemark {
                 lastRemark = r
-                print("[FATIGUE] t=\(elapsedMinutes) gauge=\(Int(fatigueGaugeMs(0))) level=\(fatigueLevel(0)) tier=\(fatigueTier(0)) line=\"\(conditionLine(0))\" remark=\(r)")
+                let line = "[FATIGUE] t=\(elapsedMinutes) gauge=\(Int(fatigueGaugeMs(0))) level=\(fatigueLevel(0)) tier=\(fatigueTier(0)) grade=\(fatigueGrade(0)) stamina=\(Int(staff[0].stamina))% line=\"\(conditionLine(0))\" remark=\(r)"
+                print(line); NSLog("%@", line)
             }
         }
-        print("[FATIGUE] end gauge=\(Int(fatigueGaugeMs(0))) level=\(fatigueLevel(0)) tier=\(fatigueTier(0))")
+        let tail = "[FATIGUE] end gauge=\(Int(fatigueGaugeMs(0))) level=\(fatigueLevel(0)) tier=\(fatigueTier(0)) stamina=\(Int(staff[0].stamina))%"
+        print(tail); NSLog("%@", tail)
     }
 
     /// 디버그 훅(refuse): 0번 형사의 피로 게이지를 상한으로 채우고 탐문 명령을 내려
@@ -844,7 +881,9 @@ final class GameModel: ObservableObject {
         if staffFatigue.count != staff.count { staffFatigue = Array(repeating: 0, count: staff.count) }
         if let d = def(0) { staffFatigue[0] = Double(max(d.idleMs, 1)) }
         if staff[0].status != 0 { staff[0].status = 0 }
-        print("[REFUSE] staff=\(staffName(0)) gauge=\(Int(fatigueGaugeMs(0))) tier=\(fatigueTier(0)) stamina=\(Int(staff[0].stamina))")
+        syncStaminaFromFatigue()
+        let rl = "[REFUSE] staff=\(staffName(0)) gauge=\(Int(fatigueGaugeMs(0))) tier=\(fatigueTier(0)) stamina=\(Int(staff[0].stamina))"
+        print(rl); NSLog("%@", rl)
         commandInvestigate(0)
         print("[REFUSE] event=\(activeEvent != nil) notice=\(notice)")
     }
@@ -887,11 +926,6 @@ final class GameModel: ObservableObject {
         }
     }
 
-    private func drainRate(_ i: Int) -> Double {
-        let sta = Double(def(i)?.stamina ?? 3)
-        return 0.085 * (6.0 - sta) / 5.0
-    }
-
     private func insight(_ i: Int) -> Int { def(i)?.insight ?? 3 }
 
     // MARK: 형사 처리
@@ -900,22 +934,12 @@ final class GameModel: ObservableObject {
         for i in staff.indices where phase == .playing {
             switch staff[i].status {
             case 1, 6:
-                let prev = staff[i].travelDone
-                staff[i].travelDone = min(staff[i].travelTotal, prev + minutes)
-                let delta = staff[i].travelDone - prev
-                staff[i].stamina = max(4, staff[i].stamina - delta * drainRate(i))
+                staff[i].travelDone = min(staff[i].travelTotal, staff[i].travelDone + minutes)
                 if staff[i].travelDone >= staff[i].travelTotal - 0.0001 {
                     arriveStaff(i)
                 }
             case 2:
-                let rec = minutes * Rules.restRecoverPerMinute * (0.8 + Double(def(i)?.stamina ?? 3) * 0.06)
-                staff[i].stamina = min(100, staff[i].stamina + rec)
-                if staff[i].stamina >= 99.5 {
-                    staff[i].stamina = 100
-                    staff[i].status = 0
-                    enqueue("휴식 완료", image: faceName(i, variant: "1"),
-                            message: Dialogue.pick(2300, fallback: "보스, 피로가 다 풀렸습니다. 문제없습니다."))
-                }
+                break // 휴식 중 체력 회복·완료는 원작 피로 게이지(processStaffRemarks, −1450/틱)가 담당한다.
             case 3, 4, 5, 7:
                 staff[i].actionDone += minutes
                 if staff[i].actionDone >= staff[i].actionTotal {
@@ -937,7 +961,7 @@ final class GameModel: ObservableObject {
     /// - level ≥ 7 이고 연속 대기 틱이 `yawnCount` 이상 → 하품("Z zzzzz", autodata 0x1aa0), level < 5 로 내려가면 해제.
     /// - level ≤ 2 이고 연속 대기 4틱 이상 → 틱마다 1/128 확률로 1200 블록 잡담.
     /// - 자율 발언 표시 유지 시간은 20분(원작 ability3[1]은 탐문 확률 필드로 확인되어 표시시간 필드는 원작 표에 없음 — 포트 설계값).
-    private func processStaffRemarks() {
+    private func processStaffRemarks(minutes: Double = 0) {
         if let r = staffRemark {
             let keep = 20
             if elapsedMinutes - r.atMinute > keep { staffRemark = nil }
@@ -945,6 +969,8 @@ final class GameModel: ObservableObject {
         if staffFatigue.count != staff.count { staffFatigue = Array(repeating: 0, count: staff.count) }
         if staffIdleTicks.count != staff.count { staffIdleTicks = Array(repeating: 0, count: staff.count) }
         if staffYawned.count != staff.count { staffYawned = Array(repeating: false, count: staff.count) }
+        if staffCondTier.count != staff.count { staffCondTier = Array(repeating: -1, count: staff.count) }
+        if staffCondVariant.count != staff.count { staffCondVariant = Array(repeating: 0, count: staff.count) }
         // 같은 틱에 여러 형사가 말할 수 있으나 포트는 카드 슬롯이 하나이므로 우선순위(임계 호소 > 하품 > 잡담)로 하나만 고른다.
         var best: (prio: Int, remark: StaffRemark)? = nil
         for i in staff.indices {
@@ -952,17 +978,32 @@ final class GameModel: ObservableObject {
             let maxMs = Double(max(d.idleMs, 1))
             let oldG = staffFatigue[i]
             let oldLevel = Dialogue.fatigueLevel(oldG, maxMs)
+            // 원작 업데이트 1회당 delta(ms)에 이번 진행(game 분)에 해당하는 원작 업데이트 횟수를 곱한다.
+            let updates = fatigueUpdates(forMinutes: minutes)
             let delta: Double
             switch staff[i].status {
-            case 3, 4, 5, 7: delta = 1450      // 작업 중 (+145ms × 10)
-            case 1, 6: delta = -5800           // 이동·연행 중 (−580ms × 10)
-            case 2: delta = -14500             // 휴식 중 (−1450ms × 10)
-            default: delta = 480               // 대기 중 (+48ms × 10)
+            case 3, 4, 5, 7: delta = 145 * updates      // 작업 중 (+145ms/업데이트)
+            case 1, 6: delta = -580 * updates           // 이동·연행 중 (−580ms/업데이트)
+            case 2: delta = -1450 * updates             // 휴식 중 (−1450ms/업데이트)
+            default: delta = 48 * updates               // 대기 중 (+48ms/업데이트)
             }
             let newG = min(max(oldG + delta, 0), maxMs)
             staffFatigue[i] = newG
+            // 체력바(%)는 원작 게이지에서 파생한다 — 바·컨디션 대사·명령 거부·도착/승리 등급이 모두 같은 값을 본다.
+            staff[i].stamina = staminaPercent(i)
             let newLevel = Dialogue.fatigueLevel(newG, maxMs)
+            let newTier = Dialogue.fatigueTier(newG, maxMs)
+            if staffCondTier[i] != newTier {
+                staffCondTier[i] = newTier
+                staffCondVariant[i] = Int.random(in: 0..<2)
+            }
             staffIdleTicks[i] = staff[i].status == 0 ? staffIdleTicks[i] + 1 : 0
+            // 휴식 완료: 게이지가 0이 되면 원작 2300 블록(`2300 + 2×형사 + rand%2`)으로 보고한다(seg11:0x6ddc~0x6e16).
+            if staff[i].status == 2 && newG <= 0 {
+                staff[i].status = 0
+                enqueue("휴식 완료", image: faceName(i, variant: "1"),
+                        message: Dialogue.restDoneLine(staff: i))
+            }
 
             var line: String? = nil
             var yawn = false
@@ -1048,12 +1089,33 @@ final class GameModel: ObservableObject {
         return Dialogue.fatigueTier(staffFatigue[i], Double(max(d.idleMs, 1)))
     }
 
-    /// 원작 5700 블록의 형사별 컨디션 대사(7명×5등급×2변형). 게이지가 초기화되면 등급 = fatigueTier(게이지).
+    /// 원작 도착 인사 등급 0...9 (seg11:0x2000, `floor(R·10/256)`).
+    func fatigueGrade(_ i: Int) -> Int {
+        guard i >= 0, i < staff.count, i < staffFatigue.count, let d = def(i) else { return 0 }
+        return Dialogue.fatigueGrade(staffFatigue[i], Double(max(d.idleMs, 1)))
+    }
+
+    /// 체력바(%) = 원작 피로 게이지에서 파생한 남은 체력. 게이지 0 → 100%, 상한 → 0%.
+    /// 등급(tier) 경계와 정확히 맞물린다: tier 0 ≈ 80~100%, 1 ≈ 60~80%, 2 ≈ 40~60%, 3 ≈ 20~40%, 4 ≈ 0~20%.
+    func staminaPercent(_ i: Int) -> Double {
+        guard i >= 0, i < staff.count, i < staffFatigue.count, let d = def(i) else { return 100 }
+        let maxMs = Double(max(d.idleMs, 1))
+        let g = min(max(staffFatigue[i], 0), maxMs)
+        return (1.0 - g / maxMs) * 100.0
+    }
+
+    /// 체력바 표시값을 원작 게이지에 맞춘다(저장 복원·디버그 훅 포함).
+    private func syncStaminaFromFatigue() {
+        if staffFatigue.count != staff.count { staffFatigue = Array(repeating: 0, count: staff.count) }
+        for i in staff.indices { staff[i].stamina = staminaPercent(i) }
+    }
+
+    /// 원작 5700 블록의 형사별 컨디션 대사(7명×5등급×2변형). 등급·변형 모두 원작 게이지에서 나온다.
     func conditionLine(_ i: Int) -> String {
         guard i >= 0, i < staff.count else { return "" }
         if i < staffFatigue.count {
             let tier = fatigueTier(i)
-            let variant = abs(Int(staffFatigue[i].rounded())) % 2
+            let variant = i < staffCondVariant.count ? staffCondVariant[i] : (i + tier) % 2
             return Dialogue.fatigueConditionLine(staff: i, tier: tier, variant: variant)
         }
         return Dialogue.conditionLine(staff: i, stamina: staff[i].stamina)
@@ -1088,9 +1150,9 @@ final class GameModel: ObservableObject {
             return
         }
         staff[i].status = 0
-        let arrival = Dialogue.tiered(1600, tier: Dialogue.staminaTier(staff[i].stamina),
-                                      ["5": nodeLabel(dest)],
-                                      fallback: "보스, \(nodeLabel(dest))에 도착하였습니다. 다음명령을 내려주십시요.")
+        let arrival = Dialogue.arrivalLine(staff: i, grade: fatigueGrade(i),
+                                           ["5": nodeLabel(dest)],
+                                           fallback: "보스, \(nodeLabel(dest))에 도착하였습니다. 다음명령을 내려주십시요.")
         setNotice("\(staffName(i)) — \(arrival)")
         checkArrivalEncounters(i)
     }
@@ -1171,7 +1233,7 @@ final class GameModel: ObservableObject {
             setNotice("\(staffName(i)) — 이미 \(nodeLabel(dest))에 있습니다.")
             return
         }
-        guard staff[i].stamina >= Rules.minStaminaToAct && fatigueTier(i) < 4 else {
+        guard fatigueTier(i) < 4 else {
             enqueue("체력 소진", image: faceName(i),
                     message: Dialogue.refusalLine(staff: i, fallback: "보스, 더이상의 일은 할수가 없습니다. 쉴수있게 해주십시요!"), focus: staff[i].node)
             return
@@ -1232,7 +1294,7 @@ final class GameModel: ObservableObject {
 
     func commandInvestigate(_ i: Int) {
         guard canAct(i) else { return }
-        guard staff[i].stamina >= Rules.minStaminaToInvestigate && fatigueTier(i) < 4 else {
+        guard fatigueTier(i) < 4 else {
             enqueue("체력 소진", image: faceName(i),
                     message: Dialogue.refusalLine(staff: i, fallback: "보스, 더이상의 일은 할수가 없습니다. 쉴수있게 해주십시요!"), focus: staff[i].node)
             return
@@ -1240,7 +1302,6 @@ final class GameModel: ObservableObject {
         staff[i].status = 3
         staff[i].actionTotal = Rules.investigateMinutes
         staff[i].actionDone = 0
-        staff[i].stamina = max(4, staff[i].stamina - Rules.investigateStamina)
         setNotice("\(staffName(i)) — \(Dialogue.ack(staff: i)) \(nodeLabel(staff[i].node))에서 탐문수사를 시작합니다.")
     }
 
@@ -1250,7 +1311,7 @@ final class GameModel: ObservableObject {
             setNotice("\(staffName(i)) — 아지트 수색은 이미 끝났습니다. 다른 지시를 내려 주십시요.")
             return
         }
-        guard staff[i].stamina >= Rules.minStaminaToAct && fatigueTier(i) < 4 else {
+        guard fatigueTier(i) < 4 else {
             enqueue("체력 소진", image: faceName(i),
                     message: Dialogue.refusalLine(staff: i, fallback: "보스, 더이상의 일은 할수가 없습니다. 쉴수있게 해주십시요!"), focus: staff[i].node)
             return
@@ -1258,7 +1319,6 @@ final class GameModel: ObservableObject {
         staff[i].status = 4
         staff[i].actionTotal = Rules.searchMinutes
         staff[i].actionDone = 0
-        staff[i].stamina = max(4, staff[i].stamina - Rules.searchStamina)
         setNotice("\(staffName(i)) — \(Dialogue.ack(staff: i)) \(nodeLabel(staff[i].node)) 지역의 아지트를 수색합니다.")
     }
 
@@ -1296,7 +1356,6 @@ final class GameModel: ObservableObject {
         staff[i].status = 5
         staff[i].actionTotal = Rules.interrogateMinutes
         staff[i].actionDone = 0
-        staff[i].stamina = max(4, staff[i].stamina - Rules.interrogateStamina)
         setNotice("\(staffName(i)) — \(Dialogue.ack(staff: i)) 취조실에서 \(staff[i].underlingName ?? "부하")를 심문합니다.")
     }
 
@@ -1309,7 +1368,7 @@ final class GameModel: ObservableObject {
             setNotice("\(staffName(i)) — 이미 검문소가 운영 중입니다. 폐쇄·복귀 후 다시 설치할 수 있습니다.")
             return
         }
-        guard staff[i].stamina >= Rules.minStaminaToAct && fatigueTier(i) < 4 else {
+        guard fatigueTier(i) < 4 else {
             enqueue("체력 소진", image: faceName(i),
                     message: Dialogue.refusalLine(staff: i, fallback: "보스, 너무 힘들어서 이일은 할수 없습니다."), focus: staff[i].node)
             return
@@ -1326,7 +1385,7 @@ final class GameModel: ObservableObject {
             setNotice("\(staffName(i)) — 이미 검문소가 운영 중입니다.")
             return
         }
-        guard staff[i].stamina >= Rules.minStaminaToAct && fatigueTier(i) < 4 else {
+        guard fatigueTier(i) < 4 else {
             enqueue("체력 소진", image: faceName(i),
                     message: Dialogue.refusalLine(staff: i, fallback: "보스, 너무 힘들어서 이일은 할수 없습니다."), focus: staff[i].node)
             return
@@ -1560,7 +1619,6 @@ final class GameModel: ObservableObject {
         thief.stepTimer = Rules.thiefHopMinutes
         thief.dwell = 120
         if thief.visible { thief.lastKnownNode = thief.node }
-        staff[i].stamina = max(4, staff[i].stamina - Rules.arrestStaminaCost)
         let line = Dialogue.pick(7200, ["5": nodeLabel(node)], fallback: "보고합니다! \(nodeLabel(node))지역에서 [Q]의 체포에 실패하였습니다!")
         enqueue("체포 실패", image: "EVENT08",
                 message: "\(line)\n[Q]가 \(nodeLabel(escape)) 방향으로 도주했습니다.",
@@ -2075,6 +2133,7 @@ final class GameModel: ObservableObject {
         showCheckpointPicker = false
         fatigueWarnTimers = Array(repeating: 0, count: max(staff.count, 1))
         wasJammed = elapsedMinutes < jamUntil
+        syncStaminaFromFatigue()
     }
 
     @discardableResult
@@ -2159,7 +2218,6 @@ final class GameModel: ObservableObject {
         let i = min(max(selectedStaff, 0), max(staff.count - 1, 0))
         debugSkipEvents()
         staff[i].status = 0
-        staff[i].stamina = max(staff[i].stamina, 60)
         commandCheckpoint(i, direction: direction)
         debugSkipEvents()
         advance(minutes: Double(Rules.checkpointSetupMinutes))

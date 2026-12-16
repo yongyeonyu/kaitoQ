@@ -419,10 +419,10 @@ struct StaffCardWindow: View {
                         }
                     }
                     HStack(spacing: 4) {
-                        WinButton(title: "탐문수사", fontSize: 10, enabled: idle && s.stamina >= GameModel.Rules.minStaminaToInvestigate) {
+                        WinButton(title: "탐문수사", fontSize: 10, enabled: idle && model.fatigueTier(i) < 4) {
                             model.commandInvestigate(i); audio.playSFX("KAN")
                         }
-                        WinButton(title: "아지트 수색", fontSize: 10, enabled: idle && !model.hideoutFound) {
+                        WinButton(title: "아지트 수색", fontSize: 10, enabled: idle && !model.hideoutFound && model.fatigueTier(i) < 4) {
                             model.commandSearchHideout(i); audio.playSFX("KAN")
                         }
                         WinButton(title: "휴식", fontSize: 10, enabled: (s.status == 0 || s.status == 2) && (s.node == model.scenario.hotelNode || s.node == model.scenario.policeNode)) {
@@ -436,7 +436,7 @@ struct StaffCardWindow: View {
                         WinButton(title: "취조", fontSize: 10, enabled: idle && s.node == model.scenario.policeNode && s.hasUnderling) {
                             model.commandInterrogate(i); audio.playSFX("KAN")
                         }
-                        WinButton(title: "검문소", fontSize: 10, enabled: idle && s.stamina >= GameModel.Rules.minStaminaToAct) {
+                        WinButton(title: "검문소", fontSize: 10, enabled: idle && model.fatigueTier(i) < 4) {
                             model.requestCheckpoint(i); audio.playSFX("KAN")
                         }
                     }
@@ -479,15 +479,15 @@ struct StaffCardWindow: View {
 
     private func staminaColor(_ v: Double) -> Color {
         if v >= 60 { return Theme.green }
-        if v >= 30 { return Theme.orange }
+        if v >= 40 { return Theme.orange }
         return Theme.red
     }
 
     private func moodText(_ v: Double) -> String {
-        if v >= 85 { return "현재점 최상 — 명령만 내리십시요" }
+        if v >= 80 { return "현재점 최상 — 명령만 내리십시요" }
         if v >= 60 { return "현재점 보통" }
-        if v >= 35 { return "현재점 피곤 — 휴식 권장" }
-        if v >= 15 { return "현재점 지침 — 휴식이 필요합니다" }
+        if v >= 40 { return "현재점 피곤 — 휴식 권장" }
+        if v >= 20 { return "현재점 지침 — 휴식이 필요합니다" }
         return "한계… 더이상 움직일수 없습니다"
     }
 }

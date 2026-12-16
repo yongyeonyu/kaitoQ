@@ -492,3 +492,28 @@ SIMCTL_CHILD_KAITOQ_DEBUG=game xcrun simctl launch <UDID> com.kaitoq.ios
   - iPad Pro 12.9는 설치 성공, 실행은 여전히 기기 잠금(`SBMainWorkspace ... Locked`)으로 보류. → **후속 확인(사용자 잠금 해제 후)**: `xcrun devicectl device process launch --device 00008112-000964980E45401E com.kaitoq.ios` → `Launched application with com.kaitoq.ios bundle identifier.`, 6초 후에도 프로세스 7826(`/private/var/containers/Bundle/Application/A3404006-.../KaitoQ.app/KaitoQ`) 유지 확인 — **실기기 3대 모두 실행 성공**.
 - **남은 한계**: `drainRate`·`insight`·`arrestBaseChance`는 포트 설계값 유지(원작 대응 필드 없음). `seg11:0x8158`의 호출 주기(가상 메서드)와 `0x83c2`(5300 블록) 호출처는 미복원. ~~iPad Pro 12.9 실행 확인은 기기 잠금 해제 필요.~~ **해소(3대 실행 확인)**.
 - **문서**: 본 절 및 `LIMITATIONS.md` 10차 갱신.
+
+### 8.16 체력바 불일치 원인 규명·수정 — 체력바를 원작 피로 게이지(timer3)에서 파생하도록 통합, 원작 등급/인덱싱 교정 (v3 후속 11)
+- **증상(사용자 지적)**: 화면의 체력바(%)와 컨디션 대사·명령 거부·도착 인사가 서로 맞지 않음.
+- **원인**: 포트가 원작에 없는 별도 `stamina` 0~100(이동 시 `drainRate`, 휴식 시 `restRecoverPerMinute`, 행동별 고정 소모)을 체력바에 표시하면서, 컨디션 대사(5700)·명령 거부(1250)·자율 발언(2000/2100/2200)·하품은 원작 피로 게이지(timer3[0], `staffFatigue`)의 level 0~9·tier 0~4를 쓰는 **이중 체계**였다. 예: 대기 46틱이면 원작 게이지는 tier 4(거부)인데 포트 체력바는 100% 그대로 → 바와 대사·거부가 불일치.
+- **재검증(원작 근거)**:
+  - `seg54:0x1a86`(0..255 환산)·`0x2ae8`(level 0..9 = `R·1024/26214`)·`0x1636`(tier 0..4 = `R·1024/52428`) 재확인 — 기존 구현 유지.
+  - **도착 인사 1600**: `seg11:0x2000~0x201b` = `1600 + 10×형사 + floor(R·10/256)` — 70줄(7명×10등급)을 형사별 10등급으로 인덱싱. 포트의 `tiered(1600, tier: staminaTier)`(14줄씩 5그룹)는 **잘못된 인덱싱**이었다.
+  - **승리 대사 6900**: `seg11:0x888a~0x889e` = `6900 + 10×형사 + rand()%10`. 포트는 tier 그룹으로 잘못 인덱싱.
+  - **형사 잡담 6000**: `seg11:0x7e8c~0x7ea3` = `6000 + 10×형사 + rand()%10`. 포트는 tier 그룹으로 잘못 인덱싱.
+  - **휴식 완료 2300**: `seg11:0x6dfc~0x6e16` = `2300 + 2×형사 + rand()%2`. 포트는 `pick(2300)`(전체 무작위)이었다.
+  - `seg11:0x6c60~0x6e4a`: 게이지 갱신 델타(−580 이동·−1450 휴식, +145/+48 작업/대기)와 휴식 완료 분기 재확인.
+- **수정**:
+  - `GameModel.staminaPercent(i)` = `100 × (1 − 게이지/상한)` — **체력바는 원작 게이지에서 파생**. 틱마다 `processStaffRemarks`에서 `staff[i].stamina`를 동기화하고 초기화·복원 시에도 `syncStaminaFromFatigue()` 호출. 등급 경계와 정확히 일치: tier 0 ≈ 80~100%, 1 ≈ 60~80%, 2 ≈ 40~60%, 3 ≈ 20~40%, 4 ≈ 0~20%.
+  - 별도 `stamina` 소모/회복 제거: `drainRate` 삭제, 이동 감소·휴식 회복·탐문/수색/취조/체포 고정 소모 삭제, 휴식 완료는 게이지 0 도달 시 원작 2300 블록(`Dialogue.restDoneLine`, `2300+2×형사+rand%2`)으로 발화.
+  - 명령 게이트는 원작 조건 `fatigueTier(i) < 4` 하나로 통일(이동·탐문·수색·검문소), UI 버튼 활성 조건(탐문·수색·검문소)에도 `fatigueTier(i) < 4` 반영 — 버튼은 활성인데 눌러도 거부되는 불일치 제거.
+  - `Dialogue.fatigueGrade`(0..9) + `staffVariant10`/`arrivalLine`(1600)/`victoryLine`(6900)/`chatterLine`(6000)/`restDoneLine`(2300) 추가, `arriveStaff`·승리 연출(`EventViews.celebrationLine`)에 적용.
+  - 5700 컨디션 대사 변형을 등급 변경 시에만 새로 뽑도록 고정(`staffCondTier/staffCondVariant`) — 매 틱 문구가 뒤바뀌던 문제 제거. UI 기분 문구 임계값을 80/60/40/20, 색상 60/40으로 등급 경계에 맞춤.
+  - **게이지 갱신 속도를 원작 속도표로부터 계산**(가정 ×10 제거): 원작 속도표 autodata `0x224` = `(500ms,스텝1)(250,1)(200,1)(100,1)(100,2)(100,4)` → 초당 업데이트 횟수 `1000/간격` = **[2,4,5,10,10,10]**(고속·최고속은 간격 100ms 그대로, 게임시계 스텝만 2·4). `GameDataFile.speedTable` 디코딩 + `speedTicksPerSecond`·`fatigueUpdates(forMinutes:)` 추가 — `advance(minutes:)`가 진행한 게임 분에 해당하는 원작 업데이트 횟수만큼 delta 적용(최저속~표준2 = 게임 1분당 1업데이트, 고속 0.5, 최고속 0.25). `speedDetail`의 "초당 N틱" 표기도 실제 틱 수(고속·최고속 10틱)로 교정.
+- **검증**:
+  - 시뮬레이터 `KAITOQ_DEBUG=fatigue`(표준1, 1틱=5게임분=240ms) 로그(`port/logs/fatigue_unified.log`): `t=5 gauge=240 tier=0 stamina=99% "아무 문제 없습니다."` → `t=135 tier=1 stamina=76% "특별한 이상이 없습니다."` → `t=235 tier=2 stamina=58% "잠이 좀 부족합니다."` → `t=365 tier=3 stamina=36% "피곤합니다."` → `t=475 tier=4 stamina=17% ".. 움직일수 없습니다."` → `t=570 stamina=0%` → `end gauge=27500 level=9 tier=4 stamina=0%`. 바·등급·대사 일치, 게이지가 원작 업데이트 횟수대로만 증가.
+  - `KAITOQ_DEBUG=refuse`: `[REFUSE] staff=이원일 gauge=27500 tier=4 stamina=0`.
+  - 자동 플레이 50판(시나리오별 10판): **49/50 승리(98%)** — MP01 1.9h, MP02 0.7h, MP03 1.4h, MP04 1.8h, MP05 2.8h(9/10, 1패는 `[Q] 출구 도주`)(`port/logs/balance_sim_unified_fatigue.txt`).
+  - Release 재빌드 → 실기기 3대(iPhone 18 Pro Max·iPhone 11 Pro·iPad Pro 12.9) 설치·실행 성공.
+- **남은 한계**: `insight`·`arrestBaseChance` 등 체포/검문 확률 보정은 포트 설계값. `Rules.investigateStamina/searchStamina/interrogateStamina/arrestStaminaCost/restRecoverPerMinute/minStaminaTo*` 상수는 이제 미사용(레거시).
+- **문서**: 본 절 및 `LIMITATIONS.md` 11차 갱신.

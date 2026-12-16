@@ -105,6 +105,8 @@ struct GameDataFile: Codable {
     let statuses: [String]
     let speedNames: [String]
     let speedMultipliers: [Int]
+    /// 원작 속도표(DET.EXE autodata 0x224, 6행): [간격 ms, 스텝]. 없으면 기본값 사용.
+    let speedTable: [[Int]]?
     let about: String
     let credits: [String]
 }
@@ -139,6 +141,7 @@ final class GameLibrary {
                 statuses: ["대기중", "이동중", "휴식중", "탐문 수사중", "아지트 수색중", "취조중", "구속중", "검문소 설치중"],
                 speedNames: ["최저속", "저속", "표준1", "표준2", "고속", "최고속"],
                 speedMultipliers: [2, 4, 5, 10, 20, 40],
+                speedTable: nil,
                 about: "파노라마 탐정게임 괴도 Q\nCopyright (C) 1995 by FlipFlop",
                 credits: []
             )

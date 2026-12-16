@@ -158,6 +158,44 @@ enum Dialogue {
         return min(4, (r * 1024) / 52428)
     }
 
+    /// seg11:0x2000~0x200c — 원작 도착 인사 등급 0...9. `floor(R·10 / 256)`
+    /// (도착 대사 1600 블록은 `1600 + 10×형사 + 이 값` 으로 인덱싱한다).
+    static func fatigueGrade(_ gaugeMs: Double, _ maxMs: Double) -> Int {
+        let r = fatigueRaw(gaugeMs, maxMs)
+        return min(9, (r * 10) / 256)
+    }
+
+    /// 70줄 블록(7명×10변형)의 원작 인덱싱 `base + 10×형사 + 변형(0..9)`.
+    /// 도착 인사 1600(등급 고정)·승리 대사 6900(rand%10)·잡담 6000(rand%10)이 이 형식이다.
+    static func staffVariant10(_ base: Int, staff: Int, variant: Int, _ args: [String: String] = [:], fallback: String = "") -> String {
+        let arr = lines(base)
+        let s = min(max(staff, 0), 6)
+        let v = min(max(variant, 0), 9)
+        let idx = s * 10 + v
+        guard idx < arr.count, !arr[idx].trimmingCharacters(in: .whitespaces).isEmpty else { return format(fallback, args) }
+        return format(arr[idx], args)
+    }
+
+    /// 도착 인사(1600 블록): `1600 + 10×형사 + fatigueGrade` (seg11:0x2000).
+    static func arrivalLine(staff: Int, grade: Int, _ args: [String: String] = [:], fallback: String = "") -> String {
+        staffVariant10(1600, staff: staff, variant: grade, args, fallback: fallback)
+    }
+
+    /// 승리 대사(6900 블록): `6900 + 10×형사 + rand%10` (seg11:0x888a~0x889e).
+    static func victoryLine(staff: Int, fallback: String = "") -> String {
+        staffVariant10(6900, staff: staff, variant: Int.random(in: 0..<10), fallback: fallback)
+    }
+
+    /// 형사 잡담(6000 블록): `6000 + 10×형사 + rand%10` (seg11:0x7e8c~0x7ea3).
+    static func chatterLine(staff: Int, fallback: String = "") -> String {
+        staffVariant10(6000, staff: staff, variant: Int.random(in: 0..<10), fallback: fallback)
+    }
+
+    /// 휴식 완료(2300 블록): `2300 + 2×형사 + rand%2` (seg11:0x6dfc~0x6e16).
+    static func restDoneLine(staff: Int, fallback: String = "보스, 피로가 다 풀렸습니다. 문제없습니다.") -> String {
+        staffPair(2300, staff: staff, fallback: fallback)
+    }
+
     /// 5700 블록 컨디션 대사: `5700 + 10×형사 + 2×등급 + 변형` (seg18:0x1313).
     static func fatigueConditionLine(staff: Int, tier: Int, variant: Int? = nil) -> String {
         let arr = lines(5700)

@@ -146,13 +146,12 @@ struct EndingView: View {
     }
 
     private var celebrationLine: String {
-        // 원작 승리 대사 블록(6900: 체력 등급 5×14변형) + 서장 대사(7040: 3변형) + 형사 잡담(6000)
-        let staffStamina = model.staff.first(where: { model.staffName($0.id) == model.arrestCredit })?.stamina
-            ?? model.selectedState.stamina
-        let tier = Dialogue.victoryTier(staffStamina)
-        let win = Dialogue.tiered(6900, tier: tier, fallback: "이제야 체포를 했군!")
+        // 원작 승리 대사: 6900 + 10×형사 + rand%10 (seg11:0x888a~0x889e) + 서장 대사(7040) + 형사 잡담 6000 + 10×형사 + rand%10 (seg11:0x7e8c)
+        let idx = model.staff.first(where: { model.staffName($0.id) == model.arrestCredit })?.id
+            ?? min(max(model.selectedStaff, 0), max(model.staff.count - 1, 0))
+        let win = Dialogue.victoryLine(staff: idx, fallback: "이제야 체포를 했군!")
         let chief = Dialogue.pick(7040, fallback: "수고했어! [Q]를 체포했다고. 경찰대에 [Q]를 인계하고 쉬도록!")
-        let chatter = Dialogue.tiered(6000, tier: Int.random(in: 0..<5), fallback: "")
+        let chatter = Dialogue.chatterLine(staff: idx, fallback: "")
         return [win, chief, chatter].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }
