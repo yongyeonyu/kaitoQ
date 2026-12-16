@@ -489,6 +489,6 @@ SIMCTL_CHILD_KAITOQ_DEBUG=game xcrun simctl launch <UDID> com.kaitoq.ios
 - **② 실기기 (Release 재빌드)**
   - iPhone 18 Pro Max·iPhone 11 Pro·iPad Pro 12.9 모두 `App installed`. iPhone 18 Pro Max `Launched application with com.kaitoq.ios bundle identifier.`.
   - iPhone 11 Pro에 `-e '{"KAITOQ_ICON":"retro"}'`로 실행 → 앱 컨테이너 `Documents/icon_switch.txt`(devicectl copy from으로 회수)에 `[ICON] request alternate icon -> AppIconRetro current=primary state=0` 기록 확인 — 실기기에서 대체 아이콘 요청이 발행됨. 완료 핸들러는 기기의 시스템 알림("괴도Q' 아이콘을 변경했습니다.")을 **확인(탭)**해야 호출되므로 홈 화면 아이콘 최종 확인은 기기 사용자 확인 몫으로 남는다(기능 메뉴의 같은 버튼으로 박스아트 복귀 가능).
-  - iPad Pro 12.9는 설치 성공, 실행은 여전히 기기 잠금(`SBMainWorkspace ... Locked`)으로 보류.
-- **남은 한계**: `drainRate`·`insight`·`arrestBaseChance`는 포트 설계값 유지(원작 대응 필드 없음). `seg11:0x8158`의 호출 주기(가상 메서드)와 `0x83c2`(5300 블록) 호출처는 미복원. iPad Pro 12.9 실행 확인은 기기 잠금 해제 필요.
+  - iPad Pro 12.9는 설치 성공, 실행은 여전히 기기 잠금(`SBMainWorkspace ... Locked`)으로 보류. → **후속 확인(사용자 잠금 해제 후)**: `xcrun devicectl device process launch --device 00008112-000964980E45401E com.kaitoq.ios` → `Launched application with com.kaitoq.ios bundle identifier.`, 6초 후에도 프로세스 7826(`/private/var/containers/Bundle/Application/A3404006-.../KaitoQ.app/KaitoQ`) 유지 확인 — **실기기 3대 모두 실행 성공**.
+- **남은 한계**: `drainRate`·`insight`·`arrestBaseChance`는 포트 설계값 유지(원작 대응 필드 없음). `seg11:0x8158`의 호출 주기(가상 메서드)와 `0x83c2`(5300 블록) 호출처는 미복원. ~~iPad Pro 12.9 실행 확인은 기기 잠금 해제 필요.~~ **해소(3대 실행 확인)**.
 - **문서**: 본 절 및 `LIMITATIONS.md` 10차 갱신.
