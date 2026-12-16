@@ -1,0 +1,1861 @@
+{
+ "dialogs": [
+  {
+   "style": 2160591040,
+   "cdit": 4,
+   "x": 34,
+   "y": 22,
+   "cx": 217,
+   "cy": 55,
+   "menu": "",
+   "title": "괴도Q에 대하여",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": -1,
+     "cls": "STATIC",
+     "clsId": 130,
+     "x": 11,
+     "y": 17,
+     "cx": 18,
+     "cy": 20,
+     "unknown": 3,
+     "style": 20480,
+     "text": "�\u0002",
+     "extra": 0
+    },
+    {
+     "id": -1,
+     "cls": "STATIC",
+     "clsId": 130,
+     "x": 40,
+     "y": 10,
+     "cx": 119,
+     "cy": 18,
+     "unknown": 0,
+     "style": 20482,
+     "text": "파노라마 탐정게임 괴도 Q\n",
+     "extra": 0
+    },
+    {
+     "id": -1,
+     "cls": "STATIC",
+     "clsId": 130,
+     "x": 40,
+     "y": 32,
+     "cx": 124,
+     "cy": 11,
+     "unknown": 0,
+     "style": 20482,
+     "text": "Copyright (C) 1995 by FlipFlop",
+     "extra": 0
+    },
+    {
+     "id": 1,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 176,
+     "y": 6,
+     "cx": 32,
+     "cy": 14,
+     "unknown": 1,
+     "style": 20483,
+     "text": "OK",
+     "extra": 0
+    }
+   ],
+   "end": 164,
+   "len": 256,
+   "id": 32868
+  },
+  {
+   "style": 2160591040,
+   "cdit": 4,
+   "x": 48,
+   "y": 32,
+   "cx": 257,
+   "cy": 98,
+   "menu": "",
+   "title": "괴도 Q: 지도 최대크기 선택",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": -1,
+     "cls": "STATIC",
+     "clsId": 130,
+     "x": 20,
+     "y": 16,
+     "cx": 216,
+     "cy": 28,
+     "unknown": 0,
+     "style": 20482,
+     "text": "일반적인 크기로 최대입니다. 메모리 소비에 한계가 있습니다.더이상의 크기확장은 무리입니다.메모리를 소거하여 주십시요. 화면에 메모리[VGA]를 선택하여 주십시요.",
+     "extra": 0
+    },
+    {
+     "id": -1,
+     "cls": "STATIC",
+     "clsId": 130,
+     "x": 20,
+     "y": 4,
+     "cx": 216,
+     "cy": 11,
+     "unknown": 0,
+     "style": 20482,
+     "text": "지도의 최대표시 크기를 아래에서 선택하여 주십시요.",
+     "extra": 0
+    },
+    {
+     "id": 122,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 32,
+     "y": 52,
+     "cx": 180,
+     "cy": 16,
+     "unknown": 0,
+     "style": 20481,
+     "text": "슈퍼 VGA (800x600dot)",
+     "extra": 0
+    },
+    {
+     "id": 123,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 32,
+     "y": 73,
+     "cx": 180,
+     "cy": 16,
+     "unknown": 0,
+     "style": 20481,
+     "text": "VGA (640x480dot)",
+     "extra": 0
+    }
+   ],
+   "end": 360,
+   "len": 384,
+   "id": 32869
+  },
+  {
+   "style": 2429026496,
+   "cdit": 1,
+   "x": 48,
+   "y": 32,
+   "cx": 196,
+   "cy": 40,
+   "menu": "",
+   "title": "파노라마 탐정게임 괴도Q",
+   "font": {
+    "size": 14,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 1,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 75,
+     "y": 20,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 1,
+     "style": 20481,
+     "text": "확인",
+     "extra": 0
+    }
+   ],
+   "end": 67,
+   "len": 128,
+   "id": 32923
+  },
+  {
+   "style": 2415919168,
+   "cdit": 1,
+   "x": 0,
+   "y": 0,
+   "cx": 148,
+   "cy": 130,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 210,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 0,
+     "cx": 18,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "CLOSEBTN",
+     "extra": 0
+    }
+   ],
+   "end": 48,
+   "len": 128,
+   "id": 33068
+  },
+  {
+   "style": 2415919168,
+   "cdit": 3,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 96,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 210,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 116,
+     "y": 72,
+     "cx": 12,
+     "cy": 12,
+     "unknown": 11,
+     "style": 20480,
+     "text": "CLOSEBTN",
+     "extra": 0
+    },
+    {
+     "id": 231,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 132,
+     "y": 70,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20480,
+     "text": "GODESTPOS",
+     "extra": 0
+    },
+    {
+     "id": 230,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 132,
+     "y": 53,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20480,
+     "text": "GONOWPOS",
+     "extra": 0
+    }
+   ],
+   "end": 99,
+   "len": 128,
+   "id": 33069
+  },
+  {
+   "style": 2415919168,
+   "cdit": 12,
+   "x": 0,
+   "y": 0,
+   "cx": 186,
+   "cy": 280,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 224,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 232,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "COMBTN_CANCEL",
+     "extra": 0
+    },
+    {
+     "id": 225,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 52,
+     "y": 232,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "COMBTN_STATUS",
+     "extra": 0
+    },
+    {
+     "id": 226,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 104,
+     "y": 232,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "COMBTN_MOVE",
+     "extra": 0
+    },
+    {
+     "id": 220,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 248,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "COMBTN_REST",
+     "extra": 0
+    },
+    {
+     "id": 221,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 52,
+     "y": 248,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "COMBTN_ASK",
+     "extra": 0
+    },
+    {
+     "id": 222,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 104,
+     "y": 248,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "COMBTN_BACK",
+     "extra": 0
+    },
+    {
+     "id": 223,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 264,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "COMBTN_INVEST",
+     "extra": 0
+    },
+    {
+     "id": 210,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 0,
+     "cx": 16,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "CLOSEBTN",
+     "extra": 0
+    },
+    {
+     "id": 270,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 120,
+     "cx": 20,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "STFBTN",
+     "extra": 0
+    },
+    {
+     "id": 230,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 140,
+     "y": 0,
+     "cx": 20,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 231,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 164,
+     "y": 0,
+     "cx": 20,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button2",
+     "extra": 0
+    },
+    {
+     "id": 281,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 52,
+     "y": 264,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "COMBTN_SEARCH",
+     "extra": 0
+    }
+   ],
+   "end": 350,
+   "len": 384,
+   "id": 33070
+  },
+  {
+   "style": 2415919168,
+   "cdit": 5,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 158,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 227,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 5,
+     "y": 144,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "YESBTN",
+     "extra": 0
+    },
+    {
+     "id": 229,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 62,
+     "y": 144,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "RETRYBTN",
+     "extra": 0
+    },
+    {
+     "id": 228,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 116,
+     "y": 144,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "NOBTN",
+     "extra": 0
+    },
+    {
+     "id": 282,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 116,
+     "y": 128,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "FORGETBTN",
+     "extra": 0
+    },
+    {
+     "id": 286,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 64,
+     "y": 128,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "YES",
+     "extra": 0
+    }
+   ],
+   "end": 139,
+   "len": 256,
+   "id": 33071
+  },
+  {
+   "style": 2415919168,
+   "cdit": 12,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 149,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 200,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 4,
+     "y": 28,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "STFBTN1",
+     "extra": 0
+    },
+    {
+     "id": 201,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 3,
+     "y": 47,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "STFBTN2",
+     "extra": 0
+    },
+    {
+     "id": 202,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 3,
+     "y": 64,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "STFBTN3",
+     "extra": 0
+    },
+    {
+     "id": 203,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 1,
+     "y": 82,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "STFBTN4",
+     "extra": 0
+    },
+    {
+     "id": 204,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 1,
+     "y": 100,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "STFBTN5",
+     "extra": 0
+    },
+    {
+     "id": 205,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 1,
+     "y": 114,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "STFBTN6",
+     "extra": 0
+    },
+    {
+     "id": 206,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 2,
+     "y": 132,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "STFBTN7",
+     "extra": 0
+    },
+    {
+     "id": 240,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 105,
+     "y": 11,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "CTRLBTN1",
+     "extra": 0
+    },
+    {
+     "id": 241,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 107,
+     "y": 28,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "CTRLBTN2",
+     "extra": 0
+    },
+    {
+     "id": 242,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 108,
+     "y": 44,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "CTRLBTN3",
+     "extra": 0
+    },
+    {
+     "id": 243,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 109,
+     "y": 64,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "CTRLBTN4",
+     "extra": 0
+    },
+    {
+     "id": 210,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 1,
+     "cx": 17,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "CLOSEBTN",
+     "extra": 0
+    }
+   ],
+   "end": 316,
+   "len": 384,
+   "id": 33072
+  },
+  {
+   "style": 2415919168,
+   "cdit": 17,
+   "x": 0,
+   "y": 0,
+   "cx": 249,
+   "cy": 208,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 226,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 4,
+     "y": 192,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "YESBTN",
+     "extra": 0
+    },
+    {
+     "id": 282,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 84,
+     "y": 192,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "NOBTN",
+     "extra": 0
+    },
+    {
+     "id": 252,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 148,
+     "y": 8,
+     "cx": 36,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 253,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 148,
+     "y": 24,
+     "cx": 36,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 254,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 148,
+     "y": 40,
+     "cx": 36,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 255,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 148,
+     "y": 56,
+     "cx": 36,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 256,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 148,
+     "y": 72,
+     "cx": 36,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 257,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 148,
+     "y": 88,
+     "cx": 36,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 258,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 148,
+     "y": 104,
+     "cx": 36,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 290,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 192,
+     "y": 8,
+     "cx": 32,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 291,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 192,
+     "y": 24,
+     "cx": 32,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button2",
+     "extra": 0
+    },
+    {
+     "id": 292,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 192,
+     "y": 40,
+     "cx": 32,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button3",
+     "extra": 0
+    },
+    {
+     "id": 293,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 192,
+     "y": 56,
+     "cx": 32,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button4",
+     "extra": 0
+    },
+    {
+     "id": 294,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 192,
+     "y": 72,
+     "cx": 32,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button5",
+     "extra": 0
+    },
+    {
+     "id": 295,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 192,
+     "y": 88,
+     "cx": 32,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button6",
+     "extra": 0
+    },
+    {
+     "id": 296,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 192,
+     "y": 104,
+     "cx": 32,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button7",
+     "extra": 0
+    },
+    {
+     "id": 297,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 192,
+     "y": 120,
+     "cx": 32,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button8",
+     "extra": 0
+    }
+   ],
+   "end": 428,
+   "len": 512,
+   "id": 33073
+  },
+  {
+   "style": 2415919168,
+   "cdit": 3,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 229,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 210,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 0,
+     "cx": 16,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 227,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 124,
+     "y": 212,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button2",
+     "extra": 0
+    },
+    {
+     "id": 287,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 68,
+     "y": 212,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    }
+   ],
+   "end": 95,
+   "len": 128,
+   "id": 33074
+  },
+  {
+   "style": 2415919168,
+   "cdit": 5,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 153,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 227,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 136,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "YESBTN",
+     "extra": 0
+    },
+    {
+     "id": 229,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 52,
+     "y": 136,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "RETRYBTN",
+     "extra": 0
+    },
+    {
+     "id": 228,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 104,
+     "y": 136,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "NOBTN",
+     "extra": 0
+    },
+    {
+     "id": 282,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 104,
+     "y": 120,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "FORGETBTN",
+     "extra": 0
+    },
+    {
+     "id": 287,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 52,
+     "y": 120,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "SHUTUP",
+     "extra": 0
+    }
+   ],
+   "end": 142,
+   "len": 256,
+   "id": 33075
+  },
+  {
+   "style": 2415919168,
+   "cdit": 5,
+   "x": 0,
+   "y": 0,
+   "cx": 201,
+   "cy": 121,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 210,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 0,
+     "cx": 16,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 230,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 148,
+     "y": 0,
+     "cx": 24,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button2",
+     "extra": 0
+    },
+    {
+     "id": 231,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 176,
+     "y": 0,
+     "cx": 24,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button3",
+     "extra": 0
+    },
+    {
+     "id": 283,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 40,
+     "y": 104,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button4",
+     "extra": 0
+    },
+    {
+     "id": 222,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 112,
+     "y": 104,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button5",
+     "extra": 0
+    }
+   ],
+   "end": 143,
+   "len": 256,
+   "id": 33076
+  },
+  {
+   "style": 2415919168,
+   "cdit": 1,
+   "x": 0,
+   "y": 0,
+   "cx": 89,
+   "cy": 177,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 210,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 0,
+     "cx": 16,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    }
+   ],
+   "end": 47,
+   "len": 128,
+   "id": 33077
+  },
+  {
+   "style": 2429026496,
+   "cdit": 7,
+   "x": 0,
+   "y": 0,
+   "cx": 116,
+   "cy": 136,
+   "menu": "",
+   "title": "지도의 선택",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 410,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 4,
+     "y": 20,
+     "cx": 108,
+     "cy": 14,
+     "unknown": 0,
+     "style": 20481,
+     "text": "D동의 공방전",
+     "extra": 0
+    },
+    {
+     "id": 251,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 4,
+     "y": 84,
+     "cx": 108,
+     "cy": 14,
+     "unknown": 0,
+     "style": 20481,
+     "text": "취소",
+     "extra": 0
+    },
+    {
+     "id": 411,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 4,
+     "y": 4,
+     "cx": 108,
+     "cy": 14,
+     "unknown": 0,
+     "style": 20481,
+     "text": "Q, M촌에 나타나다.",
+     "extra": 0
+    },
+    {
+     "id": 412,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 4,
+     "y": 36,
+     "cx": 108,
+     "cy": 14,
+     "unknown": 0,
+     "style": 20481,
+     "text": "I열도의 도주극",
+     "extra": 0
+    },
+    {
+     "id": 413,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 4,
+     "y": 52,
+     "cx": 108,
+     "cy": 14,
+     "unknown": 0,
+     "style": 20481,
+     "text": "H구의 델타지대",
+     "extra": 0
+    },
+    {
+     "id": 414,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 4,
+     "y": 68,
+     "cx": 108,
+     "cy": 14,
+     "unknown": 0,
+     "style": 20481,
+     "text": "대도시S의 최대작전",
+     "extra": 0
+    },
+    {
+     "id": -1,
+     "cls": "STATIC",
+     "clsId": 130,
+     "x": 4,
+     "y": 104,
+     "cx": 108,
+     "cy": 32,
+     "unknown": 0,
+     "style": 20482,
+     "text": "주의\n이것은 윈도우디자인\n으로 구성되어 있습니다.",
+     "extra": 0
+    }
+   ],
+   "end": 281,
+   "len": 384,
+   "id": 33078
+  },
+  {
+   "style": 2415919168,
+   "cdit": 8,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 161,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 210,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 0,
+     "y": 0,
+     "cx": 16,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 400,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 36,
+     "y": 16,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button2",
+     "extra": 0
+    },
+    {
+     "id": 401,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 36,
+     "y": 32,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button3",
+     "extra": 0
+    },
+    {
+     "id": 402,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 36,
+     "y": 48,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button4",
+     "extra": 0
+    },
+    {
+     "id": 403,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 36,
+     "y": 64,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button5",
+     "extra": 0
+    },
+    {
+     "id": 404,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 36,
+     "y": 80,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button6",
+     "extra": 0
+    },
+    {
+     "id": 405,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 36,
+     "y": 96,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button7",
+     "extra": 0
+    },
+    {
+     "id": 406,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 36,
+     "y": 112,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button8",
+     "extra": 0
+    }
+   ],
+   "end": 215,
+   "len": 256,
+   "id": 33079
+  },
+  {
+   "style": 2415919168,
+   "cdit": 1,
+   "x": 0,
+   "y": 0,
+   "cx": 117,
+   "cy": 96,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 500,
+     "cls": "LISTBOX",
+     "clsId": 131,
+     "x": 4,
+     "y": 0,
+     "cx": 100,
+     "cy": 88,
+     "unknown": 4355,
+     "style": 20641,
+     "text": "",
+     "extra": 0
+    }
+   ],
+   "end": 40,
+   "len": 128,
+   "id": 33080
+  },
+  {
+   "style": 2415919168,
+   "cdit": 2,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 96,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 285,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 76,
+     "y": 76,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "OK",
+     "extra": 0
+    },
+    {
+     "id": 229,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 132,
+     "y": 76,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button2",
+     "extra": 0
+    }
+   ],
+   "end": 66,
+   "len": 128,
+   "id": 33081
+  },
+  {
+   "style": 2415919168,
+   "cdit": 0,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 97,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [],
+   "end": 23,
+   "len": 128,
+   "id": 33368
+  },
+  {
+   "style": 2415919168,
+   "cdit": 0,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 96,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [],
+   "end": 23,
+   "len": 128,
+   "id": 33369
+  },
+  {
+   "style": 2415919168,
+   "cdit": 0,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 97,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [],
+   "end": 23,
+   "len": 128,
+   "id": 33370
+  },
+  {
+   "style": 2415919168,
+   "cdit": 0,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 96,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [],
+   "end": 23,
+   "len": 128,
+   "id": 33371
+  },
+  {
+   "style": 2415919168,
+   "cdit": 2,
+   "x": 0,
+   "y": 0,
+   "cx": 185,
+   "cy": 197,
+   "menu": "",
+   "title": "",
+   "font": {
+    "size": 10,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": 1006,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 12,
+     "y": 180,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button1",
+     "extra": 0
+    },
+    {
+     "id": 1007,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 72,
+     "y": 180,
+     "cx": 50,
+     "cy": 14,
+     "unknown": 11,
+     "style": 20481,
+     "text": "Button2",
+     "extra": 0
+    }
+   ],
+   "end": 71,
+   "len": 128,
+   "id": 33372
+  },
+  {
+   "style": 2160591044,
+   "cdit": 5,
+   "x": 9,
+   "y": 26,
+   "cx": 183,
+   "cy": 70,
+   "menu": "",
+   "title": "신규",
+   "font": {
+    "size": 8,
+    "face": "굴림"
+   },
+   "items": [
+    {
+     "id": -1,
+     "cls": "STATIC",
+     "clsId": 130,
+     "x": 6,
+     "y": 5,
+     "cx": 123,
+     "cy": 8,
+     "unknown": 0,
+     "style": 20480,
+     "text": "신규(&N) ",
+     "extra": 0
+    },
+    {
+     "id": 100,
+     "cls": "LISTBOX",
+     "clsId": 131,
+     "x": 6,
+     "y": 15,
+     "cx": 125,
+     "cy": 49,
+     "unknown": 1,
+     "style": 20641,
+     "text": "",
+     "extra": 0
+    },
+    {
+     "id": 1,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 137,
+     "y": 6,
+     "cx": 40,
+     "cy": 14,
+     "unknown": 1,
+     "style": 20481,
+     "text": "OK",
+     "extra": 0
+    },
+    {
+     "id": 2,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 137,
+     "y": 23,
+     "cx": 40,
+     "cy": 14,
+     "unknown": 0,
+     "style": 20481,
+     "text": "취소",
+     "extra": 0
+    },
+    {
+     "id": -7867,
+     "cls": "BUTTON",
+     "clsId": 128,
+     "x": 137,
+     "y": 43,
+     "cx": 40,
+     "cy": 14,
+     "unknown": 0,
+     "style": 20481,
+     "text": "도움(&H)",
+     "extra": 0
+    }
+   ],
+   "end": 135,
+   "len": 256,
+   "id": 63489
+  }
+ ],
+ "menu": {
+  "version": 0,
+  "items": [
+   {
+    "flags": 16,
+    "text": "게임(&G)",
+    "children": [
+     {
+      "flags": 16,
+      "text": "수사 개시",
+      "children": [
+       {
+        "flags": 0,
+        "text": "Q, M촌에 나타나다.",
+        "id": 32804
+       },
+       {
+        "flags": 0,
+        "text": "I 섬의 도주극",
+        "id": 32805
+       },
+       {
+        "flags": 0,
+        "text": "D동의 공방전",
+        "id": 32803
+       },
+       {
+        "flags": 0,
+        "text": "H구 델타지대",
+        "id": 32806
+       },
+       {
+        "flags": 128,
+        "text": "대도시 S의 최대 작전",
+        "id": 32807
+       }
+      ]
+     },
+     {
+      "flags": 16,
+      "text": "수사 재개",
+      "children": [
+       {
+        "flags": 0,
+        "text": "Q,M촌에 나타나다.",
+        "id": 32798
+       },
+       {
+        "flags": 0,
+        "text": "I 섬의 도주극",
+        "id": 32800
+       },
+       {
+        "flags": 0,
+        "text": "D동의 공방전",
+        "id": 32797
+       },
+       {
+        "flags": 0,
+        "text": "H구 델타지대",
+        "id": 32801
+       },
+       {
+        "flags": 128,
+        "text": "대도시 S의 최대작전",
+        "id": 32802
+       }
+      ]
+     },
+     {
+      "kind": "sep"
+     },
+     {
+      "flags": 128,
+      "text": "종료(&X)",
+      "id": 57665
+     }
+    ]
+   },
+   {
+    "flags": 144,
+    "text": "기능(&F)",
+    "children": [
+     {
+      "flags": 16,
+      "text": "게임 속도(&G)",
+      "children": [
+       {
+        "flags": 0,
+        "text": "최저속trl+1",
+        "id": 32773
+       },
+       {
+        "flags": 0,
+        "text": "저속\tCtrl+2",
+        "id": 32774
+       },
+       {
+        "flags": 0,
+        "text": "표준1\tCtrl+3",
+        "id": 32775
+       },
+       {
+        "flags": 0,
+        "text": "표준2\tCtrl+4",
+        "id": 32776
+       },
+       {
+        "flags": 0,
+        "text": "고속\tCtrl+5",
+        "id": 32777
+       },
+       {
+        "flags": 128,
+        "text": "최고속\tCtrl+6",
+        "id": 32778
+       }
+      ]
+     },
+     {
+      "flags": 0,
+      "text": "음악(&M)",
+      "id": 32786
+     },
+     {
+      "flags": 0,
+      "text": "효과음(&S)",
+      "id": 32787
+     },
+     {
+      "flags": 0,
+      "text": "수사판 표시(&C)",
+      "id": 32785
+     },
+     {
+      "kind": "sep"
+     },
+     {
+      "flags": 128,
+      "text": "괴도 Q에 대하여(&A)...",
+      "id": 57664
+     }
+    ]
+   }
+  ],
+  "end": 462,
+  "len": 512
+ },
+ "version": [],
+ "accelerators": "0f300016800b310005800f310017800b320006800f320018800b330007800f330019800b340008800f34001a800b350009800f35001b800b36000a800f36001c800f410015800b430022e10b4c0001801f4c0014801f4d0004800b4e0000801f4e000b800b4f0001e11f510010801f530002800b560025e103750050e107750051e10b580023e18b5a002be10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+}
