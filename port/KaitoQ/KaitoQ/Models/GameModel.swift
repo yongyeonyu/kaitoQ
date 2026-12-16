@@ -238,8 +238,11 @@ final class GameModel: ObservableObject {
     @Published var screenZoomed: Bool = false
     /// 형사 자율 발언 버블(원작 seg11:0x713e/0x25bb: 말걸기 확률·표시시간·하품 임계).
     @Published var staffRemark: StaffRemark? = nil
-    private var staffIdleCount: [Int: Int] = [:]
-    private var lastRemarkBucket: Int = -1
+    /// 원작 형사 피로 게이지(ms, 0...idleMs=timer3[0])와 연속 대기 틱 수 (CStaff 0xc36 / 0xc42).
+    private var staffFatigue: [Double] = []
+    private var staffIdleTicks: [Int] = []
+    /// 하품 표시 상태(원작 0xc3e=1·0xc40=-1). 피로 레벨이 5 미만으로 내려가면 해제된다.
+    private var staffYawned: [Bool] = []
 
     private var pendingPhase: GamePhase? = nil
     private var jamCheckTimer: Double = 60
@@ -296,6 +299,10 @@ final class GameModel: ObservableObject {
             elapsedMinutes = snap.elapsedMinutes
             speedIndex = min(max(snap.speedIndex, 0), max(library.data.speedMultipliers.count - 1, 0))
             staff = snap.staff
+            staffFatigue = Array(repeating: 0, count: snap.staff.count)
+            staffIdleTicks = Array(repeating: 0, count: snap.staff.count)
+            staffYawned = Array(repeating: false, count: snap.staff.count)
+            staffRemark = nil
             thief = snap.thief
             underlings = snap.underlings
             hideoutFound = snap.hideoutFound
@@ -321,6 +328,11 @@ final class GameModel: ObservableObject {
                            travelTotal: 0, travelDone: 0, actionTotal: 0, actionDone: 0,
                            hasUnderling: false, underlingName: nil)
             }
+            let staffCount = library.data.staff.count
+            staffFatigue = Array(repeating: 0, count: staffCount)
+            staffIdleTicks = Array(repeating: 0, count: staffCount)
+            staffYawned = Array(repeating: false, count: staffCount)
+            staffRemark = nil
             thief = ThiefState(node: sc.qStartNode, target: sc.hideoutNode, path: [],
                                stepTimer: Rules.thiefHopMinutes, dwell: Rules.thiefStartDwell,
                                lastKnownNode: sc.qStartNode, visible: true, prevNode: sc.qStartNode)
@@ -805,6 +817,24 @@ final class GameModel: ObservableObject {
                          staffName(i), r.cost, mins, r.nodes.count, seq, clsSeq))
         }
     }
+    /// 디버그 훅(fatigue): 대기 상태로 틱을 진행하며 원작 피로 게이지(ms)·레벨·등급·임계 발언을 로그로 남긴다.
+    func debugLogFatigue() {
+        debugSkipEvents()
+        let maxMs = Int(def(0)?.idleMs ?? 1)
+        print("[FATIGUE] staff=\(staffName(0)) maxMs=\(maxMs) yawnCount=\(def(0)?.yawnCount ?? 0) speechMs=\(def(0)?.speechMs ?? 0)")
+        var lastRemark = ""
+        for _ in 0..<70 {
+            advance(minutes: 1)
+            guard phase == .playing else { print("[FATIGUE] phase ended"); break }
+            let r = staffRemark.map { "[\($0.staff)] \($0.text)\($0.yawn ? " (yawn)" : "")" } ?? "-"
+            if r != lastRemark {
+                lastRemark = r
+                print("[FATIGUE] t=\(elapsedMinutes) gauge=\(Int(fatigueGaugeMs(0))) level=\(fatigueLevel(0)) tier=\(fatigueTier(0)) line=\"\(conditionLine(0))\" remark=\(r)")
+            }
+        }
+        print("[FATIGUE] end gauge=\(Int(fatigueGaugeMs(0))) level=\(fatigueLevel(0)) tier=\(fatigueTier(0))")
+    }
+
     /// 형사 카드에 표시할 원작 이동 코스트 요약.
     func staffCostLine(_ i: Int) -> String {
         guard let d = def(i) else { return "" }
@@ -861,49 +891,106 @@ final class GameModel: ObservableObject {
         }
     }
 
-    /// 원작 형사 테이블(seg62 0x1a4a)의 자율 발언 규칙.
-    /// - 30분(게임 시간)마다 대기 중인 형사마다 `rand()%256 < remarkRate` 이면 컨디션 대사를 띄운다.
-    /// - 표시 시간은 `speechMs`(ms)를 게임 분으로 환산한 값(최소 10분) 동안 유지한다.
-    /// - 연속으로 발언이 나오지 않으면 `yawnCount`회째에 하품("Z zzzzz", autodata 0x1aa0)을 띄운다.
+    /// 원작 형사 피로 게이지·자율 발언 규칙 (DET.EXE CStaff: seg11:0x17fc·0x25db·0x6c9b, seg54:0x1a86·0x2ae8·0x1636, seg18:0x1313).
+    ///
+    /// - 게이지 `gauge`(0...`idleMs`=timer3[0])는 작업(탐문·수색·취조·검문설치) 중 +145ms, 대기 중 +48ms,
+    ///   이동·연행 중 −580ms, 휴식 중 −1450ms 변한다. 원작은 업데이트 호출 1회당 가산이며 포트는 1틱=1초이므로
+    ///   10배(가정: 원작 초당 10회 업데이트)로 환산해 적용한다.
+    /// - `level`(0...9) = `floor(R·1024/26214)`, `tier`(0...4) = `floor(R·1024/52428)`, `R` = 게이지/상한의 0...255 환산.
+    /// - 임계 진입 호소: level/2 가 2에 진입(4~5) → 2000 블록, level 7 도달 → 2100 블록, level 9 도달 → 2200 블록.
+    /// - level ≥ 7 이고 연속 대기 틱이 `yawnCount` 이상 → 하품("Z zzzzz", autodata 0x1aa0), level < 5 로 내려가면 해제.
+    /// - level ≤ 2 이고 연속 대기 4틱 이상 → 틱마다 1/128 확률로 1200 블록 잡담.
+    /// - 발언 표시 시간은 `speechMs`(ms)를 게임 분으로 환산한 값(최소 8분) 동안 유지한다.
     private func processStaffRemarks() {
         if let r = staffRemark {
-            let keep = max(10, (def(r.staff)?.speechMs ?? 100) / 10)
+            let keep = max(8, (def(r.staff)?.speechMs ?? 100) / 10)
             if elapsedMinutes - r.atMinute > keep { staffRemark = nil }
         }
-        let bucket = elapsedMinutes / 30
-        guard bucket != lastRemarkBucket else { return }
-        lastRemarkBucket = bucket
-        for i in staff.indices where staff[i].status == 0 {
+        if staffFatigue.count != staff.count { staffFatigue = Array(repeating: 0, count: staff.count) }
+        if staffIdleTicks.count != staff.count { staffIdleTicks = Array(repeating: 0, count: staff.count) }
+        if staffYawned.count != staff.count { staffYawned = Array(repeating: false, count: staff.count) }
+        // 같은 틱에 여러 형사가 말할 수 있으나 포트는 카드 슬롯이 하나이므로 우선순위(임계 호소 > 하품 > 잡담)로 하나만 고른다.
+        var best: (prio: Int, remark: StaffRemark)? = nil
+        for i in staff.indices {
             guard let d = def(i) else { continue }
-            if Int.random(in: 0..<256) < d.remarkRate {
-                let line = conditionLine(i)
-                if !line.isEmpty {
-                    staffRemark = StaffRemark(staff: i, text: line, yawn: false, atMinute: elapsedMinutes)
-                }
-                staffIdleCount[i] = 0
-            } else {
-                let c = (staffIdleCount[i] ?? 0) + 1
-                if c >= max(1, d.yawnCount) {
-                    staffRemark = StaffRemark(staff: i, text: "Z zzzzz", yawn: true, atMinute: elapsedMinutes)
-                    staffIdleCount[i] = 0
-                } else {
-                    staffIdleCount[i] = c
+            let maxMs = Double(max(d.idleMs, 1))
+            let oldG = staffFatigue[i]
+            let oldLevel = Dialogue.fatigueLevel(oldG, maxMs)
+            let delta: Double
+            switch staff[i].status {
+            case 3, 4, 5, 7: delta = 1450      // 작업 중 (+145ms × 10)
+            case 1, 6: delta = -5800           // 이동·연행 중 (−580ms × 10)
+            case 2: delta = -14500             // 휴식 중 (−1450ms × 10)
+            default: delta = 480               // 대기 중 (+48ms × 10)
+            }
+            let newG = min(max(oldG + delta, 0), maxMs)
+            staffFatigue[i] = newG
+            let newLevel = Dialogue.fatigueLevel(newG, maxMs)
+            staffIdleTicks[i] = staff[i].status == 0 ? staffIdleTicks[i] + 1 : 0
+
+            var line: String? = nil
+            var yawn = false
+            var prio = 0
+            if newLevel / 2 == 2 && oldLevel / 2 < 2 {
+                line = Dialogue.staffRemarkLine(base: 2000, staff: i); prio = 3
+            } else if newLevel == 7 && oldLevel < 7 {
+                line = Dialogue.staffRemarkLine(base: 2100, staff: i); prio = 3
+            } else if newLevel == 9 && oldLevel < 9 {
+                line = Dialogue.staffRemarkLine(base: 2200, staff: i); prio = 3
+            } else if newLevel >= 7 && !staffYawned[i] && staffIdleTicks[i] >= max(1, d.yawnCount) {
+                line = "Z zzzzz"; yawn = true; prio = 2
+                staffYawned[i] = true
+            } else if newLevel <= 2 && staffIdleTicks[i] >= 4 && Int.random(in: 0..<128) == 0 {
+                line = Dialogue.staffRemarkLine(base: 1200, staff: i); prio = 1
+            }
+            if let line = line, !line.isEmpty {
+                if prio > (best?.prio ?? 0) {
+                    best = (prio, StaffRemark(staff: i, text: line, yawn: yawn, atMinute: elapsedMinutes))
                 }
             }
+            // 하품은 피로 레벨이 5 미만으로 내려가면 해제된다(원작 0xc3e/0xc40).
+            if newLevel < 5 {
+                staffYawned[i] = false
+                if let r = staffRemark, r.yawn, r.staff == i { staffRemark = nil }
+            }
         }
+        if let b = best { staffRemark = b.remark }
     }
 
     /// 형사 카드에 표시할 현재 발언(자율 발언이 있으면 그것, 없으면 nil → 컨디션 대사).
     func remarkText(_ i: Int) -> String? {
         guard let r = staffRemark, r.staff == i else { return nil }
-        return r.yawn ? "\(staffName(i)): \(r.text)" : "\(staffName(i)): \(r.text)"
+        return "\(staffName(i)): \(r.text)"
     }
 
     func staffName(_ i: Int) -> String { def(i)?.name ?? "형사" }
 
-    /// 원작 5700 블록의 형사별 컨디션 대사(7명×5등급×2변형).
+    /// 원작 피로 게이지(ms) — 디버그/검증용.
+    func fatigueGaugeMs(_ i: Int) -> Double {
+        guard i >= 0, i < staffFatigue.count else { return 0 }
+        return staffFatigue[i]
+    }
+
+    /// 원작 피로 레벨 0...9.
+    func fatigueLevel(_ i: Int) -> Int {
+        guard i >= 0, i < staff.count, i < staffFatigue.count, let d = def(i) else { return 0 }
+        return Dialogue.fatigueLevel(staffFatigue[i], Double(max(d.idleMs, 1)))
+    }
+
+    /// 원작 피로 게이지 기반 컨디션 등급 0...4.
+    func fatigueTier(_ i: Int) -> Int {
+        guard i >= 0, i < staff.count, i < staffFatigue.count, let d = def(i) else { return 0 }
+        return Dialogue.fatigueTier(staffFatigue[i], Double(max(d.idleMs, 1)))
+    }
+
+    /// 원작 5700 블록의 형사별 컨디션 대사(7명×5등급×2변형). 게이지가 초기화되면 등급 = fatigueTier(게이지).
     func conditionLine(_ i: Int) -> String {
         guard i >= 0, i < staff.count else { return "" }
+        if i < staffFatigue.count {
+            let tier = fatigueTier(i)
+            let variant = abs(Int(staffFatigue[i].rounded())) % 2
+            return Dialogue.fatigueConditionLine(staff: i, tier: tier, variant: variant)
+        }
         return Dialogue.conditionLine(staff: i, stamina: staff[i].stamina)
     }
 
@@ -1882,6 +1969,10 @@ final class GameModel: ObservableObject {
         elapsedMinutes = snap.elapsedMinutes
         speedIndex = min(max(snap.speedIndex, 0), max(library.data.speedMultipliers.count - 1, 0))
         staff = snap.staff
+        staffFatigue = Array(repeating: 0, count: snap.staff.count)
+        staffIdleTicks = Array(repeating: 0, count: snap.staff.count)
+        staffYawned = Array(repeating: false, count: snap.staff.count)
+        staffRemark = nil
         thief = snap.thief
         underlings = snap.underlings
         hideoutFound = snap.hideoutFound

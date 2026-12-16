@@ -403,3 +403,33 @@ SIMCTL_CHILD_KAITOQ_DEBUG=game xcrun simctl launch <UDID> com.kaitoq.ios
   - 포트: `Views/ModernExtras.swift` `OriginalDialogView`(DLU×2px, Win95 타이틀 바·회색 패널·버튼/스태틱) + `OriginalDialogsView`(4종 탭 열람). 기능 메뉴 **"원작 다이얼로그"** 버튼, 디버그 훅 `dialogs`(+`KAITOQ_DIALOG=<id>`로 선택).
 - **검증**: 시뮬레이터 Debug `BUILD SUCCEEDED`; `BalanceSim` 5개 시나리오×2판 **10/10 승리**(리포트 작성 시점의 헤드리스 시뮬레이션 기준); 스크린샷 `screenshots_v2/ui8_{title_early,title_final,dim,victory_early,victory_late,dead,dlg_32868,dlg_32869,dlg_33078}.png` — 기능 메뉴 열림 시 지도 디밍, 원작 다이얼로그 33078(지도의 선택)·32868(괴도Q에 대하여) 레이아웃 확인. `hidden` 훅 콘솔 로그: `[HIDDEN] load MP01..MP05 … OK` → `[HIDDEN] start MP05 대도시 S의 최대 작전 allLoaded=true`.
 - **문서**: 본 절 및 `LIMITATIONS.md` 6차 갱신.
+
+### 8.12 남은 한계 마무리 — 원작 피로 게이지(timer3 소비) · MFC 크롬/문자열 · DLG*.RPD 픽셀 위젯 · iPhone 딤/GameOver 페이드 (v3 후속 7)
+- **① 원작 형사 피로 게이지(timer3) 규칙 전면 이식** (`Models/Dialogue.swift`, `Models/GameModel.swift`)
+  - **게이지 갱신(`seg11:0x17fc`)**: `f(this, delta)` — `gauge[0xc36] = clamp(gauge + delta, 0, timer3[0])`. 호출자별 delta: `0x1e87` 상태([0x90e..0x910]≠0) **+145ms**, `0x1e9a` 기본 **+48ms**, `0x6cc4` **−580ms**, `0x6cd7` **−1450ms**, `0x2d1e` `max−1000−gauge`(즉시 상한 근처로 점프).
+  - **레벨/등급(`seg54:0x1a86·0x2ae8·0x1636`)**: `R = floor(gauge·1024 / floor(max·1024/255))`(0..255) → `level = floor(R·1024/26214)`(0..9), `tier = floor(R·1024/52428)`(0..4). `level/2`가 tier와 일치하는 정수 설계.
+  - **컨디션 대사(`seg18:0x1313`)**: `5700 + 10×형사 + 2×tier + rand()%2` — 기존 포트는 체력(stamina)으로 tier를 정했으나 원작은 게이지 기반임을 확인해 `Dialogue.fatigueConditionLine`으로 교체(게이지 미초기화 시에만 체력 폴백).
+  - **임계 진입 호소(`seg11:0x17fc`)**: `after/2 == 2 && before/2 < 2` → `2000+2i+r`("아, 피곤하다." 등), `after == 7 && before < 7` → `2100+2i+r`("보스, 조금 쉬면 안될.."), `after == 9 && before < 9` → `2200+2i+r`("보스, 명령을 수행 할수 없습니다…") — 각 7명×2변형 14줄 블록.
+  - **하품(`seg11:0x25ea~0x2681`)**: `level ≥ 7 && idleCount[0xc42] ≥ ability3[0](yawnCount)` → 음성/표시 버퍼에 `"Z zzzzz"`(`ds:0x1aa0`), 상태 플래그 `[0xc3e]=1·[0xc40]=−1`. `level < 5`가 되면 `0x6d11`에서 해제. → 포트: `staffYawned` 상태(에피소드당 1회 하품, level<5 해제).
+  - **잡담(`seg11:0x2686~0x26f4`)**: `level ≤ 2 && idleCount ≥ 4`일 때 틱마다 `rand()%128 == 0` 확률로 `1200+2i+r`("보스, 명령을하십시요." 등) — 기존 `remarkRate/256`·30분 버킷 근사는 폐기.
+  - **대기 판정(`seg11:0x9620`)**: 상태 코드 0(유휴)일 때만 `idleCount++`, 아니면 0으로 리셋.
+  - **포트 적용**: 1틱=1초이므로 원작 업데이트 10Hz 가정으로 delta×10(`+480 / +1450 / −5800 / −14500` ms/틱). 상태 매핑: 대기 0→+480, 작업 3·4·5·7→+1450, 이동 1·연행 6→−5800, 휴식 2→−14500. 같은 틱 다수 후보는 우선순위(임계 호소 > 하품 > 잡담)로 1개 선택. `staffFatigue/staffIdleTicks/staffYawned`는 저장 스냅샷에 미포함(로드 시 0/미하품).
+  - **디버그 훅 `fatigue`**: 대기 70틱 진행 로그 — `[FATIGUE] t=1 gauge=480 level=0 tier=0 line="아무 문제 없습니다." … t=24 level=4 tier=2 remark=[0] 아, 피곤하다. … t=41 level=7 remark=[0] 보스, 조금 쉬면 안될.. … t=52 level=9 remark=[0] 보스, 누굴 죽일려고…` 실측.
+- **② MFC 프레임워크 크롬 추출·반영** (`work/re/gen_chrome.py`)
+  - RT_BITMAP(0x8002) 8종: 툴바 스트립 `8002`(160×15), 체커 `809c`(8×8), 좌우 버튼 `f90d..f911`(31×17 ×5상태), `f912`(12×10) → `MFCBMP_*.png`(×3 최근접).
+  - RT_CURSOR(0x8001) 27종(32×32/16×16 1bpp + AND 마스크, hotspot 파싱): `MFCCUR_8002..801c.png` — 화살표·손·"OK"·"대기" 등 원작 커서. RT_ICON(0x8003) 1종: `MFCICON_8001.png`(Q 아이콘 32×32 4bpp). RT_GROUP_CURSOR(0x800c 16개)/GROUP_ICON(0x800e)로 그룹→ID 매핑 검증.
+  - 자료실(`OriginalAssetsView`)에 **"MFC 크롬 — DET.EXE NE 리소스 (툴바 비트맵 8 · 커서 27 · 아이콘 1)"** 그룹 추가 → 원본 그래픽 **176종**(RPD 140 + MFC 크롬 36). 디버그 훅 `gallery` + `KAITOQ_GALLERY=chrome`으로 해당 그룹으로 스크롤.
+- **③ MFC 프레임워크 문자열 84개 보관** (`work/re/gen_mfcstrings.py` → `Resources/Data/mfc_strings.json`)
+  - 판정: `det_stringtable.json` 1,120개 중 `detlines.json`(게임 문자열 114블록) 미등장 84개 = 전부 MFC 툴바/상태바/파일 대화상자/문서 템플릿 문자열(예: 57600 "신규 파일 작성", 61696 "무효된 파일명 입니다.", 61984 "OK").
+  - `OriginalStringsView`에 **"MFC 프레임워크 문자열 (84개)"** 접기/펼치기 섹션 추가(`KAITOQ_MFC=1`로 자동 펼침·스크롤).
+- **④ DLG*.RPD 원본 픽셀 UI를 위젯으로 재사용** (`Views/ModernExtras.swift`)
+  - `PixelHotspot`/`PixelDialogSpec`/`PixelDialogs`(9종: DLGSLCT·DLGIMARK·DLGTAKU·DLGWORD·DLGCOMBG·DLGPOLCM·DLGPOLMK·DLGQMK·DLGABOUT, 비트맵 크기·터치 영역 34개) + `OriginalPixelDialogView`(RPD 비트맵 정수배 최근접 확대 + 투명 버튼 히트영역, 선택 시 앰버 하이라이트).
+  - `OriginalDialogsView`에 **"템플릿 (DLU 4종) / 원작 픽셀 RPD (9종)"** 모드 탭 추가. `KAITOQ_DIALOG=<RPD명>`(예: `DLGSLCT`)으로 픽셀 모드 직접 선택.
+- **⑤ iPhone 지도 딤·GameOver 페이드 검증**
+  - `PhoneGameRoot`에 `DarknessOverlay(darkness: overlayOpen ? PaletteFade.mapDim : 0)` 추가(패널·메뉴·이벤트 열림 시 DET_03 명도).
+  - `GameOverView` 페이드 검증용 `KAITOQ_FADEHOLD` 환경변수 추가 — `screenshots_v2/ui9_gameover_early.png`(전흑, BLACK.ACT) / `ui9_gameover_late.png`(GAMEOVER 일러스트·패배 문구·버튼).
+- **검증**: 시뮬레이터 Debug `BUILD SUCCEEDED`; `BalanceSim` 5개 시나리오×2판 **10/10 승리**(MP01 60~170분, MP02 40분, MP03~05 80분 — 피로 규칙 변경 후에도 동일); `[FATIGUE]` 로그 49줄 실측.
+  - iPad(`screenshots_v2/`): `ui9_dlg_pixel_DLGSLCT.png`, `ui9_dlg_pixel_DLGIMARK.png`, `ui9_strings_mfc.png`, `ui9_gallery_chrome.png`, `ui9_gameover_early.png`, `ui9_gameover_late.png`.
+  - iPhone 18 Pro(`screenshots_iphone18_v2/`): `ui9_ip_dlg_pixel_DLGSLCT.png`, `ui9_ip_strings_mfc.png`, `ui9_ip_gallery_chrome.png`, `ui9_ip_menu_dim.png`.
+  - Release 실기기 빌드 성공 → iPhone 11 Pro(00008030-001628201AD2802E) 설치·실행 확인(MFC 크롬 PNG 36종·`mfc_strings.json` 번들 포함). iPad Pro·iPhone 18 Pro Max는 여전히 오프라인(unavailable).
+- **문서**: 본 절 및 `LIMITATIONS.md` 7차 갱신.

@@ -369,6 +369,9 @@ struct GameView: View {
         case "staffcost":
             model.debugSkipEvents()
             model.debugLogStaffCosts()
+        case "fatigue":
+            model.debugSkipEvents()
+            model.debugLogFatigue()
         case "hidden":
             if model.scenarioIndex != 4 {
                 model.runHiddenAllScenarios()

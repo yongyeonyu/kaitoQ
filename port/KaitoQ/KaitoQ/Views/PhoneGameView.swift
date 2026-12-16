@@ -88,6 +88,10 @@ struct PhoneGameRoot: View {
                 // 2) HUD 레이어(고정 크기)
                 hudLayer(full: full, insets: insets)
 
+                // 2.5) 원작 DET_03 지도 명도(DET_02 대비 −12.4%) — 패널·메뉴가 열리면 지도를 어둡게 덮는다.
+                DarknessOverlay(darkness: overlayOpen ? PaletteFade.mapDim : 0.0)
+                    .frame(width: full.width, height: full.height)
+
                 // 3) 오버레이(메뉴·패널·이벤트)
                 overlayLayer(full: full)
             }

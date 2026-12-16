@@ -116,4 +116,49 @@ enum Dialogue {
         guard !pool.isEmpty else { return "" }
         return pool[abs(Int(stamina)) % pool.count]
     }
+
+    // MARK: - 원작 형사 피로 게이지 (DET.EXE CStaff: timer3[0] = 게이지 상한 ms)
+
+    /// seg54:0x1a86 — 게이지(ms)/상한(ms)을 0..255 로 환산한다. 정수 연산 순서를 원작과 동일하게 유지한다.
+    /// `R = floor(gauge·1024 / floor(max·1024/255))`
+    static func fatigueRaw(_ gaugeMs: Double, _ maxMs: Double) -> Int {
+        guard maxMs > 0 else { return 0 }
+        let g = min(max(gaugeMs, 0), maxMs)
+        let denom = Int((maxMs * 1024).rounded(.down)) / 255
+        guard denom > 0 else { return 0 }
+        return min(255, Int((g * 1024).rounded(.down)) / denom)
+    }
+
+    /// seg54:0x2ae8 — 피로 레벨 0...9. `floor(R·1024 / 0x6666(26214))`
+    static func fatigueLevel(_ gaugeMs: Double, _ maxMs: Double) -> Int {
+        let r = fatigueRaw(gaugeMs, maxMs)
+        return min(9, (r * 1024) / 26214)
+    }
+
+    /// seg54:0x1636 — 컨디션 등급 0...4. `floor(R·1024 / 0xcccc(52428))`
+    static func fatigueTier(_ gaugeMs: Double, _ maxMs: Double) -> Int {
+        let r = fatigueRaw(gaugeMs, maxMs)
+        return min(4, (r * 1024) / 52428)
+    }
+
+    /// 5700 블록 컨디션 대사: `5700 + 10×형사 + 2×등급 + 변형` (seg18:0x1313).
+    static func fatigueConditionLine(staff: Int, tier: Int, variant: Int? = nil) -> String {
+        let arr = lines(5700)
+        let s = min(max(staff, 0), 6)
+        let t = min(max(tier, 0), 4)
+        let v = variant ?? Int.random(in: 0..<2)
+        let idx = s * 10 + t * 2 + (v & 1)
+        guard idx < arr.count else { return "" }
+        return arr[idx]
+    }
+
+    /// 자율 발언 블록(1200 잡담 / 2000·2100·2200 피로 호소): `base + 2×형사 + 변형` (seg11:0x26c7·0x1979·0x19e7·0x1a5b).
+    static func staffRemarkLine(base: Int, staff: Int, variant: Int? = nil) -> String {
+        let arr = lines(base)
+        let s = min(max(staff, 0), 6)
+        let v = variant ?? Int.random(in: 0..<2)
+        let idx = s * 2 + (v & 1)
+        guard idx < arr.count else { return "" }
+        return arr[idx]
+    }
 }

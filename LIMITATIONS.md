@@ -1,6 +1,6 @@
 # 괴도Q iPad/iPhone 포트 — 원작 대비 한계 분석
 
-작성일: 2026-12-16 (6차 갱신: RE 잔여 항목 완료 — 형사 테이블 규칙 반영·Ctrl+Shift+A 이식·ACT 팔레트 페이드·원작 다이얼로그 레이아웃) · 이전 5차: 미사용 원작 게임 문자열 151개 배선·문자열 ID 교정 · 4차: DET.EXE NE 리소스·데이터 세그먼트 RE 반영 · 대상: `port/KaitoQ` (v3) · 근거: `work/image/fs/GAME/DET.EXE`(Win16 NE), `work/image/fs/GAME/DATA/*.DET`·`*.ACT`, `work/re/det_menu.json`, `work/re/det_stringtable.json`(1,120개), `work/re/det_dialogs.json`, `work/re/ne_resources.json`, `work/re/rpd_png/*`(145장), `Resources/Audio/*`(24개), `port/logs/*`, 포트 Swift 소스 실측
+작성일: 2026-12-16 (7차 갱신: 남은 한계 마무리 — 원작 피로 게이지(timer3) 소비·MFC 크롬 36종/문자열 84개 반영·DLG*.RPD 픽셀 위젯·iPhone 딤/GameOver 페이드 검증 · 6차: 형사 테이블 규칙·Ctrl+Shift+A·ACT 페이드·원작 다이얼로그) · 이전 5차: 미사용 원작 게임 문자열 151개 배선·문자열 ID 교정 · 4차: DET.EXE NE 리소스·데이터 세그먼트 RE 반영 · 대상: `port/KaitoQ` (v3) · 근거: `work/image/fs/GAME/DET.EXE`(Win16 NE), `work/image/fs/GAME/DATA/*.DET`·`*.ACT`, `work/re/det_menu.json`, `work/re/det_stringtable.json`(1,120개), `work/re/det_dialogs.json`, `work/re/ne_resources.json`, `work/re/rpd_png/*`(145장), `Resources/Audio/*`(24개), `port/logs/*`, 포트 Swift 소스 실측
 
 ## 0. 요약 지표
 
@@ -11,12 +11,12 @@
 | `DET` 노드 부가 레코드(0x90B) | 노드별 반복 | 구조 확인 — CP949 `未使用地点`·`なし` **필러** | 활용 데이터 없음, §A |
 | 링크 두 번째 u16 | 고유 번호 0..N-1 (방향별 1개, 중복 0) | 연결 번호로 보존 + **[기능] 연결 번호 표시**로 지도에 표시 | §B·§G |
 | 마스크 `MSKR/MSKS/MSKT` | 5맵 × 3 = 15장 (1280×1024, 1bpp) | **간선별 지형 코드 산출·이동 수단 판정에 사용** | §E |
-| 원작 문자열 | 159블록(171줄), 대사 변형 수백 개 | **95블록 873줄 추출(`detlines.json`)·변형 랜덤 적용** + DET.EXE 문자열 테이블 160블록 **1,120개 전량 파싱(`det_stringtable.json`)**, 885개 포트 사용 / 235개 미배선 | §C·§I |
-| 이미지 에셋 | 145장(RPD 140 PNG + 지도 JPG 5) | **140종 전량 사용** — 플레이 화면 배치 + 원작 자료실 열람 | §F |
+| 원작 문자열 | 159블록(171줄), 대사 변형 수백 개 | **`detlines.json` 114블록 1,041줄**(게임 문자열 151개 전량 배선) + DET.EXE 문자열 테이블 **1,120개 전량 파싱**, 미사용 MFC 프레임워크 문자열 **84개**는 `mfc_strings.json`으로 보관함 수록(7차) | §C·§I |
+| 이미지 에셋 | RPD 140장 + 지도 JPG 5 + NE 크롬 36(툴바 8·커서 27·아이콘 1) | **176종 전량 사용** — RPD 140종 플레이 배치·자료실, **MFC 크롬 36종 자료실 수록(7차)** | §F |
 | 오디오 | 24개(MID 11, WAV 13) | **24개 전량 사용·자가 점검 24/24 OK** | §F·`port/logs/audiotest.log` |
 | 원작 메커니즘 | 검문소·기구 도주·주민신고·발신기·교통 단절·탐지기 수명·경찰대 체포·출구 도주 | **§C 전 항목 구현** | §C |
 | 원작 [기능] 메뉴 | `게임 속도(&G)` 6단계·`음악(&M)`·`효과음(&S)`·`수사판 표시(&C)`·EPS·BMP·`괴도 Q에 대하여(&A)` | **원작 트리 그대로 구현 + Ctrl+1..6 단축키·About 박스** | §G·§I |
-| DET.EXE NE 리소스 | 메뉴 0x8004·문자열 0x8006·가속기 0x8009·비트맵 0x8002·다이얼로그 0x8005(23개) | **전 항목 반영** — 메뉴·문자열·가속기(28/28)·속도표·형사 테이블·ACT 팔레트 페이드·원작 다이얼로그 4종 레이아웃. MFC 크롬(비트맵·커서·아이콘)만 미이식 | §I |
+| DET.EXE NE 리소스 | 메뉴 0x8004·문자열 0x8006·가속기 0x8009·비트맵 0x8002(8)·커서 0x8001(27)·아이콘 0x8003(1)·다이얼로그 0x8005(23개)·그룹 0x800c/0x800e | **전 항목 반영** — 메뉴·문자열(게임+MFC 84)·가속기(28/28)·속도표·형사 테이블·ACT 페이드·다이얼로그 4종 레이아웃·**MFC 크롬 36종 추출(7차)·DLG*.RPD 픽셀 위젯 9종(7차)** | §I |
 | 밸런스(5.2일 제한) | 미확인(AI 수치 미복원) | 자동 플레이 50판 **승리 50/50**, 평균 0.9~2.2시간 | §D — 난이도 낮음 |
 
 ## 1. 항목별 상세
@@ -60,6 +60,7 @@
   - 기본 규칙 5개 시나리오 × 10판 = **50/50 승리(100%)**, 시나리오별 평균 승리 소요 0.9~2.2시간(제한 5.2일). 전 시나리오 완주(승리 엔딩 도달) 확인.
   - 튜닝 실험(Q 이동 15~40분, 교란 0.35~0.6/시간·90~360분, 초기 교란 60~240분, 체포 0.50~0.58): 승률 83~100%, 평균 3.6~8.9시간, 패배 사유는 [Q] 출구 도주.
   - **결론**: 5일 제한 내 승리는 충분히 가능하나, 최적 플레이 기준 난이도는 낮다(탐지기 추적·7명 집결·탐문→제보→취조 경로가 빠름). 밸런스 상수는 모두 `Rules`의 `static var`로 노출되어 있고 `BalanceSim.apply(config:)`/`KAITOQ_SIM_CONFIGS`로 재조정·재검증할 수 있다.
+- **7차 갱신 — timer3(피로 게이지) 소비 규칙 확정**: `seg11:0x17fc`(게이지 ±delta, `0..idleMs` 클램프), `seg54:0x1a86·0x2ae8·0x1636`(0..255 환산 → level 0..9 / tier 0..4), `seg18:0x1313`(컨디션 대사 `5700+10i+2tier+r`), `seg11:0x25ea~0x2681`(하품 `"Z zzzzz"`·`level≥7`·`idleCount≥yawnCount`·`level<5` 해제), `seg11:0x2686~0x26f4`(잡담 `1200+2i+r`·`level≤2`·`idleCount≥4`·1/128), `seg11:0x17fc` 임계 호소 `2000/2100/2200+2i+r`. 포트는 `staffFatigue/staffIdleTicks/staffYawned` + `Dialogue.fatigue*`로 이식(1틱=1초, 원작 10Hz 가정 delta×10). **컨디션 등급·자율 발언·하품은 이제 원작 게이지 기반**이며, 체력 감소/회복(`drainRate`·`restRecoverPerMinute`)과 예감(`insight`) 확률 보정만 포트 설계값으로 남는다.
 - 남은 한계: 원작 수치가 확인되지 않는 한 난이도는 **포트 설계값**이다.
 
 ### E. 마스크(`MSKR/MSKS/MSKT`) — 지형 판정에 사용
@@ -72,7 +73,9 @@
 - **플레이 화면 배치**: `NEWS`(수사판 범행 줄), `RADARL2`+`RADARL1`(탐지기 정보 레이더 스코프), `FACE80~82`(Q 얼굴 3프레임 순환: 정보·어바웃), `DLGABOUT`, `FLIPFLOP`/`ASCII`(크레딧 로고), `KOKOBAL1`(목적지 "이곳입니까?" 풍선), `WALL`(엔딩 배경), `ENDMSG`/`ENDCONT`+`ENDING.MID`(엔딩 "원작 엔딩 보기"), `ENDBAL`(엔딩 풍선), `FACE?1`/`FACE?4`(여유/지침 표정).
 - **알파 처리**: RPD 원본에 알파가 없어 키컬러가 남아 있던 `KOKOBAL1/2`·`MVCHIP`, `RADARL1/2`(흰 배경→투명, 라인 녹색), `FLIPFLOP`/`ASCII`(검정 배경→투명), `ENDBAL`(녹색 키→투명)을 RGBA로 변환했다.
 - **오디오 24개 전량 배치·검증**: `ENDING.MID`(엔딩), `HAPPY.MID`(승리), `TAIHO.MID`(검거 성공), `HANKOU.MID`(체포 실패 추격), `BAD.MID`(검문소 파괴), `RHYTHM_B.MID`([Q] 실종 중), `SANADA`/`SANADA_B`(서장·경고), `GAMEOVER.WAV`(패배 효과음), `BALLOON`·`DENWA2`·`OPENING`·`PATOCAR`·`IBIKI`·`HANNOU`·`PUCHI`·`KAN`·`OPEN`·`U`·`CLOSE`. `AudioEngine` 자가 점검 24/24 OK.
-- 남은 한계: `DLG*.RPD`(Win16 다이얼로그) 이미지는 자료실 열람용이며 UI 위젯으로 재사용하지 않는다. `BTN*`·`STFBAL*` 등도 자료실 전용.
+- **7차 갱신**: `DLG*.RPD` 9종(DLGSLCT·DLGIMARK·DLGTAKU·DLGWORD·DLGCOMBG·DLGPOLCM·DLGPOLMK·DLGQMK·DLGABOUT)을 `OriginalPixelDialogView`(비트맵 정수배 최근접 확대 + 터치 히트영역 34개) 위젯으로 재사용 — 기능 메뉴 "원작 다이얼로그"의 **원작 픽셀 RPD (9종)** 탭. `BTN*`·`STFBAL*` 등 나머지 RPD는 자료실 전용.
+- **MFC 크롬 36종**(툴바 스트립 `8002` 160×15, 좌우 버튼 `f90d..f912`, 체커 `809c`, 커서 27종, Q 아이콘 `8001`)을 `work/re/gen_chrome.py`로 추출(`MFCBMP_*/MFCCUR_*/MFCICON_*.png`, ×3 최근접)해 자료실에 추가.
+- 남은 한계: 추출한 MFC 툴바·커서·아이콘은 원작 Win16 크롬의 **보존·열람용**이며, 모던 테마 UI의 실제 툴바/커서로 적용하지는 않는다(원작 툴바는 MFC 기본 크롬이라 게임 조작과 무관).
 
 ### G. UI·메뉴
 - 원작 Win95 UI를 그대로 베끼지 않고 **다크 글래스 카드·캡슐 필·SF 라운드 타이포·앰버 액센트**의 모던 스타일로 재구성(`Views/ModernTheme.swift`). 원작 RPD 비트맵(시계·얼굴·이벤트 일러스트)은 원본 픽셀 유지.
@@ -81,7 +84,7 @@
   - 게임 데이타 EPS: `%!PS-Adobe-3.0 EPSF-3.0`, BoundingBox 595×842, Courier 9pt ASCII 본문 + 한글 원문 주석 → `Documents/exports/*.eps`(실측 2,142~2,160B).
   - Map OffScreen BMP: 1280×1024 지도 + 거점·Q 핀·형사 마커·워터마크 → 24비트 BGR BMP(실측 3,932,214B = 54 + 1024×3840).
   - 저장 후 iOS 공유 시트. EPS 본문은 ASCII 전용(Courier)이라 한글은 주석으로만 보존된다(PostScript 한글 폰트 임베드는 미구현).
-- 원작 다이얼로그 **템플릿(0x8005) 4종**(32868 괴도Q에 대하여·32869 지도 최대크기 선택·32923 타이틀 통지·33078 지도의 선택)은 기능 메뉴 "원작 다이얼로그"에서 **DLU 좌표 그대로 재현**한다(`OriginalDialogView`, `orig_dialogs.json`). `DLG*.RPD` 비트맵·`BTN*` 버튼 스프라이트는 자료실 열람용이며, 포트 UI 위젯은 모던 테마를 유지한다.
+- 원작 다이얼로그 **템플릿(0x8005) 4종**(32868 괴도Q에 대하여·32869 지도 최대크기 선택·32923 타이틀 통지·33078 지도의 선택)은 기능 메뉴 "원작 다이얼로그"에서 **DLU 좌표 그대로 재현**한다(`OriginalDialogView`, `orig_dialogs.json`). 같은 뷰어의 **"원작 픽셀 RPD (9종)"** 탭에서 `DLG*.RPD` 비트맵 + 터치 히트영역 위젯(`OriginalPixelDialogView`)을 제공한다. 포트의 주 UI는 모던 테마를 유지한다.
 
 ### H. 플랫폼·검증 범위
 - iPhone/iPad 겸용, Split View/Stage Manager 미지원(`UIRequiresFullScreen`), 가로 전용.
@@ -89,7 +92,7 @@
 - 화면 확대: 핀치(1~3x)·버튼(0.5x 단위)·고정 HUD. 확대 중에는 목록 스크롤 대신 화면 팬 우선(축소 시 스크롤).
 - 아이폰 레이아웃: 가로/세로 > 1.6인 화면은 `PhoneGameView.swift` 전용 레이아웃. iPhone 18 Pro 시뮬레이터(874×402pt)와 실기기 iPhone 18 Pro Max에서 확인. 다른 기종·화면비(예: iPhone SE 홈버튼형)는 미검증.
 - 검증 범위: iPad 시뮬레이터(iOS 27.0)·iPhone 18 Pro 시뮬레이터에서 타이틀·수사 파일 선택·게임·확대·검문소·이벤트·세이브·엔딩/게임오버·원작 엔딩·원작 자료실·기능 메뉴(EPS/BMP 실파일 생성)·연결 번호·목적지 풍선·오디오 24/24 자가 점검·자동 플레이 50판(전 시나리오 완주) 확인. **실기기에서의 장시간 수동 플레이 검증은 미실시**(자동 플레이로 대체).
-- 실기기 서명: `DEVELOPMENT_TEAM=4FWG8XXYM7`, 자동 서명, `Apple Development: axony99@gmail.com (5M6F7NN5SW)`, `iOS Team Provisioning Profile: *`(2027-09-26 만료)로 Release 서명 빌드 완료. 실기기 iPhone 18 Pro Max·iPad Pro 12.9(6세대)·iPhone 11 Pro(00008030-001628201AD2802E, 6차 갱신 빌드 설치·실행 확인)에서 설치·실행 확인. 무료/개인 팀 프로파일이므로 만료 시 재서명 필요, 배포(Distribution/TestFlight)는 별도 App Store Connect 레코드 필요.
+- 실기기 서명: `DEVELOPMENT_TEAM=4FWG8XXYM7`, 자동 서명, `Apple Development: axony99@gmail.com (5M6F7NN5SW)`, `iOS Team Provisioning Profile: *`(2027-09-26 만료)로 Release 서명 빌드 완료. 실기기 iPhone 18 Pro Max·iPad Pro 12.9(6세대)·iPhone 11 Pro(00008030-001628201AD2802E, 7차 갱신 빌드 설치·실행 확인)에서 설치·실행 확인(iPad Pro·iPhone 18 Pro Max는 7차 시점 오프라인으로 재설치 미실시). 무료/개인 팀 프로파일이므로 만료 시 재서명 필요, 배포(Distribution/TestFlight)는 별도 App Store Connect 레코드 필요.
 
 ### I. DET.EXE NE 리소스·데이터 세그먼트 RE 반영 (4차 갱신 · 6차에서 잔여 항목 완료)
 근거 스크립트·산출물: `work/re/ne_dis.py`(NE 파서·16비트 디스어셈블러, capstone), `work/re/ne_dialogs.py`(다이얼로그 23개 + 메뉴 트리 — 재귀 `MF_END` 파서로 수정), `work/re/det_menu.json`, `work/re/det_stringtable.json`, `work/re/det_dialogs.json`, `work/re/ne_bmp/*.png`. 상세 내역은 `REPORT.md` §8.7.
@@ -97,14 +100,14 @@
 | # | 항목 | 원작 추출 결과 | 포트 반영 |
 |---|---|---|---|
 | ① | 메뉴 트리 `0x8004` (512B, 462B 사용) | `게임(&G)`[수사 개시 5종 32803~32807 / 수사 재개 5종 32797~32802 / 종료 57665], `기능(&F)`[게임 속도 6종 32773~32778 / 음악 32786 / 효과음 32787 / 수사판 표시 32785 / 괴도 Q에 대하여 57664] | 기능 메뉴·About 박스·시나리오 제목에 반영. 수사 개시/재개 명령 ID ↔ MP01..MP05 매핑(핸들러 seg3 0x2bb0~0x2c38) 확인 |
-| ② | 문자열 테이블 `0x8006` 160블록×16 | **1,120개** 전량 파싱(`det_stringtable.json`). 32768~32787 명령 설명, 8000~8370 Q 도발·엔딩 변형, 1020~7460 형사 대사, 61204~61216 시스템 메시지 | **게임 문자열 151개 전량 배선 완료(v3 후속 5, REPORT §8.10)** — `detlines.json` 114블록/1,041줄(권위 소스 `det_stringtable.json`, 어긋난 ID 20블록 교정). 컨디션 5700(7명×5등급×2변형)·보스 응답 1114·탐지 1706/1806·보고 9종·시스템 메시지 12종·명령 설명 16종·앱 제목 2는 로직/UI에 연결, 호칭 1014~1048·`7430`·플랫폼 메시지 4종은 기능 메뉴 "원작 문자열 보관함"에 수록. **미사용 84개는 전부 MFC 프레임워크 문자열** |
+| ② | 문자열 테이블 `0x8006` 160블록×16 | **1,120개** 전량 파싱(`det_stringtable.json`). 32768~32787 명령 설명, 8000~8370 Q 도발·엔딩 변형, 1020~7460 형사 대사, 61204~61216 시스템 메시지 | **게임 문자열 151개 전량 배선 완료(v3 후속 5)** — `detlines.json` 114블록/1,041줄. 7차에서 잔여 자율 발언 블록 1200(잡담)/2000·2100·2200(피로 호소)을 피로 게이지 규칙에 배선. **미사용 84개(MFC 프레임워크 문자열)는 `mfc_strings.json` + "원작 문자열 보관함" MFC 섹션으로 수록(7차)** |
 | ③ | 가속기 테이블 `0x8009` (256B, 5B 레코드 28개) | `Ctrl+1..6`→0x8005..0x800a(속도), `Ctrl+N/L/S/M`(새 게임/로드/세이브/EPS), `Ctrl+Shift+N`(연결 번호), `Ctrl+Q`(괴도 표시), `Ctrl+Shift+0..6`→0x8016..0x801c(**형사 7명 선택**), `Ctrl+Shift+L`→0x8014(`*.DET` 대화상자), `Ctrl+Shift+A`→0x8015(숨김: `"MP01".."MP05"` 5개 시나리오를 차례로 로드 후 MP05로 개시 — seg3:0x36a2→0x3714×5→0x2376) | **전부 이식(6차 갱신에서 Ctrl+Shift+A 포함 28/28)**: `GameView.shortcutOverlay`(Ctrl+1..6 속도, Ctrl+Shift+0..6 형사 선택, Ctrl+Shift+N 연결 번호, Ctrl+Q 괴도 표시, Ctrl+L/Shift+L 불러오기, Ctrl+S 저장, Ctrl+M EPS, Ctrl+N 타이틀, Ctrl+Shift+A 숨김 핸들러). 기능 메뉴·iPhone 메뉴에 괴도 표시 토글 추가 |
 | ④ | 속도표 autodata seg62 `0x224` | `(500,0,1)(250,0,1)(200,0,1)(100,0,1)(100,0,2)(100,0,4)` = 간격 ms·?·스텝. setter seg54:0x0ea0 → `[this+0xca]`, 소비 seg3:0x2788 | `gamedata.json` `speedTable`·`speedMultipliers [2,4,5,10,20,40]`·`GameModel.setSpeed`/`speedDetail`/`librarySpeedNames` |
 | ⑤ | 형사별 테이블 autodata seg62 | `0x19e8` 4워드×7 = **간선 클래스별 경로 비용** `[전철(0x404), 배(0x408), 도로(0x301), 다리(0x402)]`(seg13:0xc10), `0x1a20` 3워드×7 = `[대기 게이지 상한 ms(20000~30000), 0, 예비(0/−1)]`(seg11:0x17fc clamp), `0x1a4a` 3워드×7 = `[하품 임계 횟수(1~5), 발화 표시시간 ms(20~250), 말걸기 확률/256(20~250)]`(seg11:0x25fa·0x3c1b·0x718c). 초기화 `CStaff::Init` seg11:0x1160 | **규칙 반영 완료(6차 갱신, REPORT §8.11)**: `maps.json linkClasses`(2,218링크) + `StaffDef.cost(forLinkClass:)` → `route`/`shortestPath`/`transitKind` 가중치, `processStaffRemarks`(30분 주기 확률 발언·`yawnCount` 하품·`speechMs` 표시), 카드에 이동 코스트 표시. 원본 값은 `gamedata.json origStaffTables`에 보존 |
-| ⑥ | 비트맵 `0x8002`·커서·아이콘·ACT 팔레트 17개 | MFC 툴바 160×15, 화살표 31×17×5 등은 MFC 프레임워크 크롬. ACT 팔레트 17개(768B): `OPENPAL0/1/2`=타이틀 3단계 페이드(`seg40:0x5e1`), `ENDMSG1..6`=엔딩 페이드 6단계(`seg39:0x2b2`), `ENDING`=엔딩, `DET_00..03`=지도 명도 변주(`DET_03` 기준 −12.4%), `MPWHITE`=전백 플래시, `BLACK`=전흑 | **페이드/명도 연출 이식(6차 갱신)**: `palette_fades.json`(휘도 기반 단계) + `DarknessOverlay`/`FlashOverlay` — 타이틀 3단계 페이드 인, 모달 열림 시 지도 디밍(DET_03), 엔딩 MPWHITE 플래시→ENDMSG 6단계, 게임오버 BLACK 페이드. MFC 툴바 비트맵·커서·아이콘은 프레임워크 크롬으로 미이식 |
-| ⑦ | 다이얼로그 `0x8005` 23개 | 32868 About, 32869 지도 최대 크기 선택(슈퍼 VGA 800×600 / VGA 640×480), 33078 지도의 선택(시나리오 5 + 취소 + 주의문), 32923 확인 등 — DLU 좌표·컨트롤·문구 전량 파싱(`det_dialogs.json`) | 문구는 About·확인 계열에 반영. **게임 고유 4종 레이아웃을 DLU×2px로 재현(6차 갱신)**: `orig_dialogs.json` + `OriginalDialogView`/`OriginalDialogsView`, 기능 메뉴 "원작 다이얼로그"·디버그 훅 `dialogs` |
+| ⑥ | 비트맵 `0x8002`·커서·아이콘·ACT 팔레트 17개 | MFC 툴바 160×15, 화살표 31×17×5 등은 MFC 프레임워크 크롬. ACT 팔레트 17개(768B): `OPENPAL0/1/2`=타이틀 3단계 페이드(`seg40:0x5e1`), `ENDMSG1..6`=엔딩 페이드 6단계(`seg39:0x2b2`), `ENDING`=엔딩, `DET_00..03`=지도 명도 변주(`DET_03` 기준 −12.4%), `MPWHITE`=전백 플래시, `BLACK`=전흑 | **페이드/명도 연출 이식(6차 갱신)**: `palette_fades.json`(휘도 기반 단계) + `DarknessOverlay`/`FlashOverlay` — 타이틀 3단계 페이드 인, 모달 열림 시 지도 디밍(DET_03), 엔딩 MPWHITE 플래시→ENDMSG 6단계, 게임오버 BLACK 페이드. **MFC 크롬 36종 추출 완료(7차)**: `work/re/gen_chrome.py` → `MFCBMP_*` 8(툴바 `8002` 160×15, `f90d..f912` 좌우 버튼 5상태, `809c` 체커)·`MFCCUR_*` 27(hotspot·AND 마스크 디코드)·`MFCICON_8001`(Q 아이콘 4bpp), 자료실 그룹 추가. 모던 UI 적용은 하지 않음(보존·열람용) |
+| ⑦ | 다이얼로그 `0x8005` 23개 | 32868 About, 32869 지도 최대 크기 선택(슈퍼 VGA 800×600 / VGA 640×480), 33078 지도의 선택(시나리오 5 + 취소 + 주의문), 32923 확인 등 — DLU 좌표·컨트롤·문구 전량 파싱(`det_dialogs.json`) | 문구는 About·확인 계열에 반영. **게임 고유 4종 레이아웃을 DLU×2px로 재현(6차)**: `orig_dialogs.json` + `OriginalDialogView`. **DLG*.RPD 원본 픽셀 9종을 터치 히트영역 위젯으로 재사용(7차)**: `PixelDialogs`/`OriginalPixelDialogView`, 뷰어 "원작 픽셀 RPD (9종)" 탭·`KAITOQ_DIALOG=<RPD명>` |
 
-- 남은 한계(6차 갱신): ~~⑤ 형사 테이블 의미 확정·규칙 반영~~ **완료**, ~~③ `Ctrl+Shift+A` 숨김 핸들러~~ **완료**, ~~⑥ ACT 팔레트 페이드·밝기 연출~~ **완료**, ~~⑦ 원작 다이얼로그 레이아웃~~ **완료(게임 고유 4종, 0x8005 템플릿 기준)**, ~~② 미사용 게임 문자열 151개 배선~~ **완료(v3 후속 5, 게임 문자열 미배선 0)**. 남은 것은 MFC 프레임워크 크롬(툴바·커서·아이콘 비트맵, 문자열 84개)뿐이며 이식 대상이 아니다. 단, `DLG*.RPD` 원본 비트맵을 배경으로 쓴 Win95 원본 픽셀 UI 자체는 재현하지 않고(모던 테마 유지), 다이얼로그는 템플릿 레이아웃 열람으로 제공한다.
+- 남은 한계(7차 갱신): ~~⑤ 형사 테이블 의미 확정·규칙 반영~~ **완료**, ~~timer3 피로 게이지 소비 규칙~~ **완료(7차)**, ~~③ `Ctrl+Shift+A`~~ **완료**, ~~⑥ ACT 팔레트 페이드·밝기 연출~~ **완료**, ~~⑦ 원작 다이얼로그 레이아웃~~ **완료**, ~~② 미사용 게임 문자열 151개 배선~~ **완료**, ~~⑥ MFC 크롬(툴바 8·커서 27·아이콘 1) 추출~~ **완료(7차 — 자료실 수록)**, ~~② MFC 문자열 84개~~ **완료(7차 — 문자열 보관함 수록)**, ~~`DLG*.RPD` 픽셀 UI 위젯화~~ **완료(7차 — 9종 터치 위젯)**. 남은 것은 ① 추출한 MFC 크롬의 모던 UI 실제 적용(원작 툴바는 MFC 기본 크롬이라 실익 없음 — 보존만), ② `drainRate`·`insight` 등 체력·예감 수치(원작 표에 대응 값 없음 — 포트 설계값), ③ 실기기 장시간 수동 플레이 검증(자동 플레이로 대체), ④ 오프라인 기기(iPad Pro·iPhone 18 Pro Max) 재설치뿐이다.
 
 ## 2. 개선 우선순위 제안
 
@@ -124,4 +127,7 @@
 | P3 | 형사별 테이블(`origStaffTables`) 규칙 반영 | **완료(6차 갱신 — attrs4 경로 비용·ability3 자율 발언/하품)** | 스탯 고증 | 상 |
 | P3 | 미사용 원작 게임 문자열 151개(컨디션·탐지 변형·보고·시스템 메시지) 배선 | **완료(v3 후속 5, 게임 문자열 미배선 0)** | 원작 문구 충실도 | 하~중 |
 | P3 | 가속기 28종 전량 이식(Ctrl+Shift+0..6·Ctrl+Q·Ctrl+Shift+N·Ctrl+L/S/M/N·Ctrl+Shift+A) | **완료(6차 갱신 — Ctrl+Shift+A 포함)** | 원작 조작 충실도 | 하 |
+| P3 | 원작 피로 게이지(timer3) 소비 — 컨디션 등급·임계 호소·하품·잡담 | **완료(7차)** | 원작 형사 연출 고증 | 중 |
+| P3 | MFC 크롬 36종(툴바·커서·아이콘) 추출·자료실 수록 + MFC 문자열 84개 보관함 | **완료(7차)** | 원작 리소스 보존 | 하 |
+| P3 | DLG*.RPD 픽셀 위젯 9종(터치 히트영역) | **완료(7차)** | 원작 UI 체험 | 중 |
 | P3 | 난이도 상향(원작 수치 확인 시) | 미정 | 원작 고증 | 중 |

@@ -210,7 +210,8 @@ struct GameOverView: View {
         .ignoresSafeArea()
         .onAppear {
             audio.playBGM("GAMEOVER")
-            fade = 0.0
+            // KAITOQ_FADEHOLD=1 이면 원작 BLACK 페이드 시작 상태(전흑)를 유지해 검증 캡처를 돕는다.
+            if ProcessInfo.processInfo.environment["KAITOQ_FADEHOLD"] == nil { fade = 0.0 }
         }
     }
 
