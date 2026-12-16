@@ -80,7 +80,7 @@ struct RootView: View {
             print("[BalanceSim] end")
         case "select":
             route = .scenarioSelect
-        case "game", "victory", "defeat", "play", "street", "nodes", "save", "events", "info", "dosave", "zoom", "zoom2", "checkpoint", "menu", "board", "help", "picker", "squad", "squadclose", "transit", "lifetime", "dead", "route", "gallery", "feature", "about", "strings", "dialogs", "linknum", "qface", "keys", "card", "balloon", "export", "origending", "staffcost", "hidden", "fatigue", "refuse":
+        case "game", "victory", "defeat", "play", "street", "nodes", "save", "events", "info", "dosave", "zoom", "zoom2", "checkpoint", "menu", "board", "help", "picker", "squad", "squadclose", "transit", "lifetime", "dead", "route", "gallery", "feature", "about", "strings", "dialogs", "linknum", "qface", "keys", "card", "balloon", "export", "origending", "staffcost", "hidden", "fatigue", "refuse", "banter":
             route = .game(scenarioIndex: idx, snapshot: nil)
         default:
             break

@@ -243,6 +243,8 @@ final class GameModel: ObservableObject {
     private var staffIdleTicks: [Int] = []
     /// 하품 표시 상태(원작 0xc3e=1·0xc40=-1). 피로 레벨이 5 미만으로 내려가면 해제된다.
     private var staffYawned: [Bool] = []
+    /// 원작 형사 불화 이벤트(seg11:0x8158) 굴림 버킷 — 30분에 1회.
+    private var lastBanterBucket: Int = -1
 
     private var pendingPhase: GamePhase? = nil
     private var jamCheckTimer: Double = 60
@@ -847,6 +849,28 @@ final class GameModel: ObservableObject {
         print("[REFUSE] event=\(activeEvent != nil) notice=\(notice)")
     }
 
+    /// 디버그 훅(banter): 30분 버킷 60회를 굴려 원작 형사 불화 이벤트(seg11:0x8158, 5000/5100/5200 블록)를 로그로 남긴다.
+    /// print는 시뮬레이터 콘솔 캡처가 불안정하므로 NSLog(통합 로그)로도 남긴다.
+    func debugShowBanter() {
+        debugSkipEvents()
+        var hits = 0
+        for _ in 0..<60 {
+            staffRemark = nil
+            lastBanterBucket = -1
+            elapsedMinutes += 30
+            processStaffBanter()
+            if let r = staffRemark {
+                hits += 1
+                let line = "[BANTER] t=\(r.atMinute) staff=\(r.staff)(\(staffName(r.staff))) \"\(r.text)\""
+                print(line)
+                NSLog("%@", line)
+            }
+        }
+        let sum = "[BANTER] done hits=\(hits)/60 (기대 ≈10.0 @16.67%)"
+        print(sum)
+        NSLog("%@", sum)
+    }
+
     /// 형사 카드에 표시할 원작 이동 코스트 요약.
     func staffCostLine(_ i: Int) -> String {
         guard let d = def(i) else { return "" }
@@ -967,6 +991,35 @@ final class GameModel: ObservableObject {
             }
         }
         if let b = best { staffRemark = b.remark }
+        processStaffBanter()
+    }
+
+    /// 원작 형사 불화 이벤트(seg11:0x8158) — 확률·블록·인덱싱은 원작 그대로, 호출 주기만 포트 설계(30분 버킷에 1회).
+    /// - `rand()%32000 < 0x14d5`(5333 = 16.67%) — game+0xc4c(노드 far 포인터)가 설정된 경우. 미설정이면 `0x1f40`(8000 = 25%).
+    ///   포트는 [Q] 노드가 항상 존재하므로 0x14d5를 쓴다(0x1f40 상수는 원작 값 보존용).
+    /// - `rand()%7`로 형사를 고르되 선택된 형사([0xc32] → `selectedStaff`)는 제외(0x81d3 루프).
+    /// - 선택된 형사가 블록 **5000**(7명×2변형: "보스, %3의 언동이 수상합니다…", %3 = 지목된 동료)을 말하고,
+    ///   이어서 `rand()%2`로 **5100**("그럴리가 없습니다." 계열) 또는 **5200**("내말은 말이야 %3…" 계열)을 덧붙인다.
+    ///   (0x8346 = 5000 계열, 0x83c2 = 5300 계열, 0x8158 = 5100/5200 분기.)
+    private func processStaffBanter() {
+        let n = min(staff.count, 7)
+        guard n >= 2, staffRemark == nil else { return }
+        let bucket = elapsedMinutes / 30
+        guard bucket != lastBanterBucket else { return }
+        lastBanterBucket = bucket
+        guard Int.random(in: 0..<32000) < 0x14d5 else { return }
+        let sel = min(max(selectedStaff, 0), n - 1)
+        var k = Int.random(in: 0..<n)
+        var guardCount = 0
+        while k == sel && guardCount < n { k = (k + 1) % n; guardCount += 1 }
+        guard k != sel else { return }
+        let args = ["3": staffName(k)]
+        let first = Dialogue.staffPair(5000, staff: sel, args, fallback: "보스, \(staffName(k))의 언동이 수상합니다.")
+        let secondBase = Int.random(in: 0..<2) == 0 ? 5100 : 5200
+        let second = Dialogue.staffPair(secondBase, staff: sel, args, fallback: "")
+        let text = second.isEmpty ? first : first + " " + second
+        guard !text.isEmpty else { return }
+        staffRemark = StaffRemark(staff: sel, text: text, yawn: false, atMinute: elapsedMinutes)
     }
 
     /// 형사 카드에 표시할 현재 발언(자율 발언이 있으면 그것, 없으면 nil → 컨디션 대사).

@@ -476,3 +476,19 @@ SIMCTL_CHILD_KAITOQ_DEBUG=game xcrun simctl launch <UDID> com.kaitoq.ios
   - 실행: iPhone 18 Pro Max `Launched application with com.kaitoq.ios bundle identifier.`, iPhone 11 Pro 동일 성공. **iPad Pro는 설치 성공·실행은 기기 잠금("The request was denied by service delegate (SBMainWorkspace) for reason: Locked")으로 보류** — 기기 잠금 해제 후 `xcrun devicectl device process launch --device 00008112-000964980E45401E com.kaitoq.ios` 1회로 확인 가능.
 - **남은 한계**: 체포 확률(`arrestBaseChance`)·체력 소모(`drainRate`)·예감(`insight`)은 여전히 포트 설계값이다(원작 형사 테이블에 대응 필드 없음). `seg11:0x8158`의 랜덤 이벤트(`rand()%32000 < 0x14d5(5333)` 또는 `< 0x1f40(8000)`, `rand()%7` 형사 선택, 6500 블록 계열 호출)는 확인했으나 체포 확률 공식과의 연결은 미복원.
 - **문서**: 본 절 및 `LIMITATIONS.md` 9차 갱신.
+
+### 8.15 남은 항목 진행 — 원작 형사 불화 이벤트(seg11:0x8158) 해독·이식 · 실기기 아이콘 요청 · 자동 플레이 재검증 (v3 후속 10)
+- **① `seg11:0x8158` = 형사끼리 불화(말다툼) 자율 이벤트 — 해독 및 이식** (`Models/GameModel.swift`)
+  - 가드: `seg54:0x572(this)→seg54:0x2cb4 != 0` 또는 `seg13:0x2c6c <= 0`이면 반환.
+  - 확률: `game+0xc4c`(노드 레코드 far 포인터, 0x0cb2 `imul ax,[bp-4],0xc0` 후 0x0cc2에 저장)가 설정돼 있으면 임계 `0x14d5`(5333/32000 = **16.67%**), 아니면 `0x1f40`(8000/32000 = **25%**). `rand()%32000 < 임계`일 때만 진행.
+  - 대상 선택: `rand()%7`로 형사 k를 뽑고, k가 선택된 형사 `[0xc32]`(→ 포트 `selectedStaff`)이거나 같은 객체(`[0x906..908]` 32비트 값)이면 1씩 증가시키며 다른 형사를 찾는다(0x81d3 루프).
+  - 대사: `0x8346`은 블록 **5000 + 2×[0xc32] + rand%2**(7명×2변형, `%3` = 지목된 동료)을 `seg11:0x7476`→`seg21:0x10fc`로 발화. 이어서 `rand()%2` → 0이면 **5100 + 2×[0xc32] + rand%2**("그럴리가 없습니다."·"이것은 사실입니다!" 계열), 1이면 **5200 + 2×[0xc32] + rand%2**("내말은 말이야 %3…" 계열). `0x83c2`는 **5300 + 2×[0xc32] + rand%2**("보스, 이번에 %3과 같이 갈수 없습니다." 계열)을 쓰지만 0x8158에서는 호출되지 않는다(lcall 호출자 0 — 가상 메서드로만 존재).
+  - 포트: `processStaffBanter()` — `processStaffRemarks()` 끝에서 호출, `staffRemark == nil`일 때만 **30분 버킷마다 1회** 굴림(원작 호출 주기는 가상 메서드 호출처 미복원 → 포트 설계). 확률은 원작 상수 `0x14d5/32000`(포트는 [Q] 노드가 항상 존재), 선택 형사 제외, `Dialogue.staffPair(5000/5100/5200, staff: selectedStaff, ["3": staffName(k)])`, 결과는 기존 자율 발언 슬롯(20분 유지)에 표시. 이로써 5000·5100·5200 블록(각 14줄)이 게임 플레이에 배선됐다(5300은 호출처 미발견으로 보존만).
+  - 검증: 디버그 훅 `banter`(30분 버킷 60회 굴림) — **9/60 적중(기대 10.0 @16.67%)**, 실측 로그 예: `[BANTER] t=90 staff=0(이원일) "저 박영수을 주의깊게 관찰해 볼 필요가 있습니다. 보스. 박영수은 이상한 말도 잘하는군!"`, `[BANTER] t=240 staff=0(이원일) "보스, 양성용의 언동이  수상 합니다, 혹시... 그럴리가 없습니다."`.
+  - 자동 플레이 재검증(불화 이벤트 추가 후): **50/50 승리(100%)** — MP01 1.3h, MP02 0.7h, MP03 2.7h, MP04 1.7h, MP05 1.8h. 로그 `port/logs/balance_sim_post_banter.txt`.
+- **② 실기기 (Release 재빌드)**
+  - iPhone 18 Pro Max·iPhone 11 Pro·iPad Pro 12.9 모두 `App installed`. iPhone 18 Pro Max `Launched application with com.kaitoq.ios bundle identifier.`.
+  - iPhone 11 Pro에 `-e '{"KAITOQ_ICON":"retro"}'`로 실행 → 앱 컨테이너 `Documents/icon_switch.txt`(devicectl copy from으로 회수)에 `[ICON] request alternate icon -> AppIconRetro current=primary state=0` 기록 확인 — 실기기에서 대체 아이콘 요청이 발행됨. 완료 핸들러는 기기의 시스템 알림("괴도Q' 아이콘을 변경했습니다.")을 **확인(탭)**해야 호출되므로 홈 화면 아이콘 최종 확인은 기기 사용자 확인 몫으로 남는다(기능 메뉴의 같은 버튼으로 박스아트 복귀 가능).
+  - iPad Pro 12.9는 설치 성공, 실행은 여전히 기기 잠금(`SBMainWorkspace ... Locked`)으로 보류.
+- **남은 한계**: `drainRate`·`insight`·`arrestBaseChance`는 포트 설계값 유지(원작 대응 필드 없음). `seg11:0x8158`의 호출 주기(가상 메서드)와 `0x83c2`(5300 블록) 호출처는 미복원. iPad Pro 12.9 실행 확인은 기기 잠금 해제 필요.
+- **문서**: 본 절 및 `LIMITATIONS.md` 10차 갱신.

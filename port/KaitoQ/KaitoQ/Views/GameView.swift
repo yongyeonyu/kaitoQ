@@ -374,6 +374,8 @@ struct GameView: View {
             model.debugLogFatigue()
         case "refuse":
             model.debugShowRefusal()
+        case "banter":
+            model.debugShowBanter()
         case "hidden":
             if model.scenarioIndex != 4 {
                 model.runHiddenAllScenarios()
