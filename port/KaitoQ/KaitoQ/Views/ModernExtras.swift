@@ -47,6 +47,8 @@ struct FeatureMenuView: View {
     @State private var showAbout = false
     @State private var showStrings = false
     @State private var showDialogs = false
+    /// 원작 DET.EXE 아이콘(MFCICON 0x8001)을 iOS 대체 앱 아이콘으로 적용한 상태.
+    @State private var retroIcon: Bool = AppIconSwitcher.isRetro
     /// 원작 명령 설명(문자열 32768..32787) — 마지막으로 누른 항목의 설명을 하단에 표시.
     @State private var hint: String = Dialogue.commandHint(32768, fallback: "새로운 게임 시작")
 
@@ -157,6 +159,15 @@ struct FeatureMenuView: View {
                             audio.playSFX("KAN")
                         }
 
+                        // MFC 크롬 활용: 원작 DET.EXE 아이콘(0x8001)을 iOS 대체 앱 아이콘으로 전환
+                        WinButton(title: "홈 화면 아이콘 — \(retroIcon ? "원작 EXE Q" : "원작 박스아트")",
+                                  fontSize: 11, highlight: retroIcon, minHeight: compact ? 34 : 0) {
+                            let next = !retroIcon
+                            AppIconSwitcher.setRetro(next) { _ in retroIcon = next }
+                            hint = "원작 DET.EXE 아이콘(MFCICON 0x8001)을 홈 화면 아이콘으로 씁니다."
+                            audio.playSFX("KAN")
+                        }
+
                         HStack(spacing: 6) {
                             WinButton(title: "게임 데이타 EPS 파일 작성 (^M)", fontSize: 10.5, minHeight: compact ? 32 : 0) {
                                 hint = Dialogue.commandHint(32772, fallback: hint)
@@ -223,10 +234,60 @@ struct FeatureMenuView: View {
             ShareSheet(items: [item.url])
         }
         .onAppear {
-            let dbg = ProcessInfo.processInfo.environment["KAITOQ_DEBUG"]
+            let env = ProcessInfo.processInfo.environment
+            let dbg = env["KAITOQ_DEBUG"]
             if dbg == "about" { showAbout = true }
             if dbg == "strings" { showStrings = true }
             if dbg == "dialogs" { showDialogs = true }
+        }
+    }
+}
+
+/// 원작 DET.EXE 아이콘(MFCICON 0x8001: 검은 실루엣 + 노란 Q)을 iOS 대체 앱 아이콘(AppIconRetro)으로 전환한다.
+/// Info.plist의 CFBundleAlternateIcons는 에셋 카탈로그의 ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES로 생성된다.
+enum AppIconSwitcher {
+    static let retroName = "AppIconRetro"
+    private static let key = "kaitoq_retro_icon"
+    static var isRetro: Bool { UserDefaults.standard.bool(forKey: key) }
+
+    /// print는 simctl 콘솔 캡처가 불안정하므로 NSLog(통합 로그) + Documents/icon_switch.txt 파일에도 남긴다.
+    private static func log(_ msg: String) {
+        print(msg)
+        NSLog("%@", msg)
+        guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let url = dir.appendingPathComponent("icon_switch.txt")
+        let line = msg + "\n"
+        if let h = try? FileHandle(forWritingTo: url) {
+            h.seekToEndOfFile()
+            h.write(Data(line.utf8))
+            try? h.close()
+        } else {
+            try? line.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+
+    static func setRetro(_ on: Bool, completion: ((Error?) -> Void)? = nil) {
+        UserDefaults.standard.set(on, forKey: key)
+        let app = UIApplication.shared
+        guard app.supportsAlternateIcons else {
+            log("[ICON] alternate icons unsupported")
+            completion?(nil)
+            return
+        }
+        let target: String? = on ? retroName : nil
+        if app.alternateIconName == target {
+            log("[ICON] alternate icon already \(target ?? "primary")")
+            completion?(nil)
+            return
+        }
+        log("[ICON] request alternate icon -> \(target ?? "primary") current=\(app.alternateIconName ?? "primary") state=\(app.applicationState.rawValue)")
+        app.setAlternateIconName(target) { err in
+            // 시스템 확인 알림('아이콘을 변경했습니다')을 확인하면 완료 핸들러가 호출된다.
+            // 알림이 취소/종료로 핸들러가 3072(NSUserCancelledError)를 받아도 실제 아이콘은 이미 바뀌어 있을 수 있어 상태를 재확인한다.
+            let actual = app.alternateIconName
+            let ok = err == nil || actual == target
+            log("[ICON] alternate icon -> \(on ? retroName : "primary") err=\(String(describing: err)) now=\(actual ?? "primary") ok=\(ok)")
+            DispatchQueue.main.async { completion?(ok ? nil : err) }
         }
     }
 }

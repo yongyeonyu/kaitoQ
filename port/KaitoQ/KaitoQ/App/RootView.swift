@@ -51,6 +51,13 @@ struct RootView: View {
         }
         .onAppear {
             audio.playBGM("TITLE")
+            if let ic = ProcessInfo.processInfo.environment["KAITOQ_ICON"] {
+                let wantRetro = ic == "retro"
+                // 앱이 active 상태가 된 뒤에 호출해야 시뮬레이터에서 3072(cancelled) 오류가 나지 않는다.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    AppIconSwitcher.setRetro(wantRetro)
+                }
+            }
             applyDebugRouteIfNeeded()
         }
     }

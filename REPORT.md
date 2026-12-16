@@ -452,3 +452,27 @@ SIMCTL_CHILD_KAITOQ_DEBUG=game xcrun simctl launch <UDID> com.kaitoq.ios
   - Release 실기기 빌드 성공 → iPhone 11 Pro(00008030-001628201AD2802E) 재설치·실행 확인.
 - **남은 포트 설계값(원작 대응 수치 없음 — 확정)**: 원작 형사 테이블은 `attrs4`(경로 비용)·`timer3`(게이지 상한)·`ability3`(하품/발화/말걸기) 3종뿐이며 체력 0~100·예감 1~5 필드는 존재하지 않는다. 따라서 `drainRate`(이동 체력 소모), `restRecoverPerMinute`(휴식 회복), `insight`(체포·검문 확률 보정), `minStaminaToAct/Investigate`(체력 게이트)는 포트 설계값으로 남으며, 원작의 실제 자원은 피로 게이지(level 0~9·tier 0~4)이고 거부 판정·컨디션 대사·자율 발언·하품은 전부 이 게이지로 동작한다. 이 구분을 `LIMITATIONS.md` 8차에 명시했다.
 - **문서**: 본 절 및 `LIMITATIONS.md` 8차 갱신.
+
+### 8.14 한계 끝까지 파기 — ability3 확률 규칙 교정·이식 · 원작 EXE 아이콘 실제 적용 · 실기기 3대·자동 플레이 100판 (v3 후속 9)
+- **① `ability3` 의미 교정 + 원작 확률 규칙 이식** (`Models/GameData.swift`, `Models/GameModel.swift`, `Resources/Data/gamedata.json`, `work/re/gen_staffrules.py`)
+  - **난수 함수**: `seg53:0x3a5c` — `rand()%32768` 반환, 시드 `ds:[0x6f92/0x6f94]`. 호출자 117곳(seg11 80, seg6 14, seg18 14, seg30 3, seg38 2, seg5/7/28/41 각 1).
+  - **`ability3[1]`(0xc3a) = 탐문 정보 입수 확률 /256** (기존 "발화 표시시간 ms" 해석은 폐기): 판독은 `seg11:0x348f`·`0x3c1b`, 굴림은 탐문 루틴 `seg11:0x3406` 안 `0x35da`의 `rand()%256 < 0xc3a`. 시각 보정: `game+0x2a+2`(시(hour), getter `seg54:0x2ce6` = `game+0x2a`)가 `≥7 && <0x16(22)`이면 임계를 `>>1`(`0x34c7` idiv 2)로 절반. 성공 시 블록 **3100**(+0xc1c) 제보, 실패 시 **3300**(+0xce4) "유력한 정보 없음", **3200**(+0xc80)은 항상 1차 힌트 발화.
+  - **`ability3[2]`(0xc3c) = 취조 자백 확률 /256** (기존 "말걸기 확률" 해석은 폐기): 판독 `seg11:0x7183`, 굴림 `0x718c` `rand()%256 < 0xc3c`. 카운터 `[0xc46]/[0xc48]`이 틱마다 증가해 **3틱 이상**이면 굴림. 성공 → 블록 **4000**(+0xfa0, 변형 분기 `[this+0x14+2]` 64비트 > 0x200) → 아지트 공개, 실패 → 블록 **4100**(+0x1004, "자백하지 않습니다") 후 부하 유지(재시도 가능). 아지트가 이미 발견된 상태면 **4200**.
+  - **`ability3[0]`(0xc44) = 하품 임계 횟수**는 기존 해석 유지(`seg11:0x25fa`).
+  - **포트 적용**: `StaffDef` 필드를 `speechMs→tipRate`, `remarkRate→confessRate`로 개명(`yawnCount/tipRate/confessRate`), `gamedata.json` 값(이원일 120/160, 서광섭 20/100, 박영수 200/200, 양성용 60/80, 박선 120/20, 김정근 20/20, 안한모 250/80)과 `origStaffTables.note`·`semantics.ability3` 갱신. `processStaffRemarks()` 대사 유지 시간은 20분 고정(포트 설계값).
+    - `resolveInvestigate`: 4) 탐문 결과에서 `roll < 0.32 + insight×0.055`(포트 설계값)이면 3200, 아니면 `tipChance = tipRate/256 × (시각 7~21시 ? 0.5 : 1.0)`만큼 3100(제보)·3300(무정보)로 분기.
+    - `resolveInterrogate`: 아지트 발견 시 4200, 아니면 `Int.random(in: 0..<256) < confessRate` → 4000 자백·`hideoutFound=true`, 실패 시 4100 후 부하 유지(재시도 허용).
+- **② MFC 크롬의 실제 적용 — 원작 DET.EXE 아이콘을 iOS 대체 앱 아이콘으로**
+  - MFC 크롬 36종을 실물 확인한 결과: 툴바 `MFCBMP_8002`(160×15)는 신규/열기/저장/잘라내기/복사/붙이기/인쇄/인쇄 미리보기/도움말·화살표·그리드 = **표준 MFC 툴바 버튼**이고 커서 27종도 Win95 표준 커서라 게임 기능이 없다. 반면 **`MFCICON_8001`(32×32 4bpp)은 게임 고유 아이콘**(검은 실루엣 + 노란 "Q" + 모자 챙, 색 검정/노랑/회색/짙은노랑)이므로 이것을 실제로 적용했다.
+  - `Assets.xcassets/AppIconRetro.appiconset/AppIconRetro-1024.png`: 32×32을 최근접 확대 → Win95 청록(0,128,128) 배경 합성 → 32× 최근접 1024×1024 RGB. `project.yml`에 `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconRetro` 추가(기본 `AppIcon` 박스아트는 유지). 빌드 산출물 검증: `Info.plist` `CFBundleIcons.CFBundleAlternateIcons.AppIconRetro.CFBundleIconName = AppIconRetro`(및 `~ipad`), `Assets.car`에 `AppIconRetro`(phone/pad 1024) 포함.
+  - `AppIconSwitcher`(`Views/ModernExtras.swift`): `setAlternateIconName` + `supportsAlternateIcons` 가드 + `UserDefaults kaitoq_retro_icon`. 완료 핸들러에서 `alternateIconName`을 재확인해 시스템 알림 취소(3072)에도 실제 상태를 기록. 기능 메뉴 버튼 **"홈 화면 아이콘 — 원작 EXE Q / 원작 박스아트"** + 디버그 훅 `KAITOQ_ICON=retro|box`(앱이 active가 된 뒤 1.5초 후 호출 — `onAppear` 즉시 호출은 시뮬레이터에서 3072 "cancelled").
+  - **검증**(iPhone 18 Pro 시뮬레이터): 시스템 알림 "괴도Q' 아이콘을 변경했습니다." + 변경 아이콘 썸네일(틸 바탕 검은 실루엣·노란 Q) → `screenshots_iphone18_v2/ui11_ip_icon_alert.png`; 홈 화면 **괴도Q 아이콘 교체 확인** → `screenshots_iphone18_v2/ui11_ip_home_retro.png`; 시스템 로그 `launchservices:icons Setting preferredIconName to AppIconRetro` → SpringBoard `LaunchServices observer: IconChange` → `IconChangeAlert`; 앱 로그 `[ICON] request alternate icon -> AppIconRetro current=primary state=0`. iPad 기능 메뉴 버튼 확인 → `screenshots_v2/ui11_feature_icon_retro.png`.
+- **③ 자동 플레이 경험적 대량 검증 (교정 규칙 반영 후)**
+  - 50판(시나리오별 10판): **50/50 승리(100%)** — MP01 1.4h(아지트 발견 2), MP02 0.7h, MP03 2.1h, MP04 2.5h, MP05 1.8h(아지트 발견 1). 로그 `port/logs/balance_sim_post_ability3.txt`.
+  - 100판(시나리오별 20판): **100/100 승리(100%)** — MP01 1.4h, MP02 0.8h, MP03 2.2h, MP04 3.3h, MP05 2.8h. 로그 `port/logs/balance_sim_100games.txt`.
+  - 교정 전 기준선(50판 50/50, MP01 1.7h·MP02 0.7h·MP03 2.0h·MP04 2.5h·MP05 1.8h)과 비교해 승률 변화 없음 — 탐문 확률·취조 확률을 원작 /256 값으로 바꿔도 5.2일 제한 내 완주 유지.
+- **④ 실기기 3대 (Release 재빌드·재설치)**
+  - `** BUILD SUCCEEDED **`(iphoneos Release) → iPhone 18 Pro Max(00008160-000E195A1140000A)·iPhone 11 Pro(00008030-001628201AD2802E)·iPad Pro 12.9 6세대(00008112-000964980E45401E) 모두 `App installed`.
+  - 실행: iPhone 18 Pro Max `Launched application with com.kaitoq.ios bundle identifier.`, iPhone 11 Pro 동일 성공. **iPad Pro는 설치 성공·실행은 기기 잠금("The request was denied by service delegate (SBMainWorkspace) for reason: Locked")으로 보류** — 기기 잠금 해제 후 `xcrun devicectl device process launch --device 00008112-000964980E45401E com.kaitoq.ios` 1회로 확인 가능.
+- **남은 한계**: 체포 확률(`arrestBaseChance`)·체력 소모(`drainRate`)·예감(`insight`)은 여전히 포트 설계값이다(원작 형사 테이블에 대응 필드 없음). `seg11:0x8158`의 랜덤 이벤트(`rand()%32000 < 0x14d5(5333)` 또는 `< 0x1f40(8000)`, `rand()%7` 형사 선택, 6500 블록 계열 호출)는 확인했으나 체포 확률 공식과의 연결은 미복원.
+- **문서**: 본 절 및 `LIMITATIONS.md` 9차 갱신.

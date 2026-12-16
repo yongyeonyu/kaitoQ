@@ -41,7 +41,7 @@ struct StaffState: Codable, Identifiable {
     var checkpointDirection: Int? = nil   // 검문소 설치 시 지정한 방향(0 북 ... 7 북서)
 }
 
-/// 형사 자율 발언(원작 ability3: remarkRate/256 확률, speechMs 표시시간, yawnCount 하품 임계).
+/// 형사 자율 발언(원작 ability3: 하품 임계 yawnCount, 탐문 확률 tipRate, 취조 자백 확률 confessRate).
 struct StaffRemark: Equatable {
     let staff: Int
     let text: String
@@ -821,7 +821,7 @@ final class GameModel: ObservableObject {
     func debugLogFatigue() {
         debugSkipEvents()
         let maxMs = Int(def(0)?.idleMs ?? 1)
-        print("[FATIGUE] staff=\(staffName(0)) maxMs=\(maxMs) yawnCount=\(def(0)?.yawnCount ?? 0) speechMs=\(def(0)?.speechMs ?? 0)")
+        print("[FATIGUE] staff=\(staffName(0)) maxMs=\(maxMs) yawnCount=\(def(0)?.yawnCount ?? 0) tipRate=\(def(0)?.tipRate ?? 0) confessRate=\(def(0)?.confessRate ?? 0)")
         var lastRemark = ""
         for _ in 0..<70 {
             advance(minutes: 1)
@@ -912,10 +912,10 @@ final class GameModel: ObservableObject {
     /// - 임계 진입 호소: level/2 가 2에 진입(4~5) → 2000 블록, level 7 도달 → 2100 블록, level 9 도달 → 2200 블록.
     /// - level ≥ 7 이고 연속 대기 틱이 `yawnCount` 이상 → 하품("Z zzzzz", autodata 0x1aa0), level < 5 로 내려가면 해제.
     /// - level ≤ 2 이고 연속 대기 4틱 이상 → 틱마다 1/128 확률로 1200 블록 잡담.
-    /// - 발언 표시 시간은 `speechMs`(ms)를 게임 분으로 환산한 값(최소 8분) 동안 유지한다.
+    /// - 자율 발언 표시 유지 시간은 20분(원작 ability3[1]은 탐문 확률 필드로 확인되어 표시시간 필드는 원작 표에 없음 — 포트 설계값).
     private func processStaffRemarks() {
         if let r = staffRemark {
-            let keep = max(8, (def(r.staff)?.speechMs ?? 100) / 10)
+            let keep = 20
             if elapsedMinutes - r.atMinute > keep { staffRemark = nil }
         }
         if staffFatigue.count != staff.count { staffFatigue = Array(repeating: 0, count: staff.count) }
@@ -1564,14 +1564,17 @@ final class GameModel: ObservableObject {
                     focus: node, sfx: "HANNOU")
             return
         }
-        // 4) 탐문 결과 — 원작 3000/3100/3200/3300 블록
+        // 4) 탐문 결과 — 원작 3100/3200/3300 블록 + ability3[1] 정보 입수 확률(seg11:0x3406)
+        //    원작: `rand()%256 < ability3[1]`일 때만 3100 제보를 띄우며, 시각(game+0x2a+2)이 7~21시면 임계를 절반으로 줄인다.
         let roll = Double.random(in: 0..<1)
         let threshold = 0.32 + Double(insight(i)) * 0.055
+        let hour = Int(elapsedMinutes / 60) % 24
+        let tipChance = Double(def(i)?.tipRate ?? 0) / 256.0 * ((hour >= 7 && hour < 22) ? 0.5 : 1.0)
         if roll < threshold {
             let hop = firstHop(from: node, to: thief.node)
             let line = Dialogue.pick(3200, ["7": nodeLabel(hop)], fallback: "보스, 탐문결과 괴한은 \(nodeLabel(hop)) 방면에 있답니다.")
             enqueue("탐문 결과", image: "EVENT02", message: line, focus: hop)
-        } else if roll < threshold + 0.28 {
+        } else if roll < threshold + tipChance {
             if let u = underlings.first(where: { !$0.captured }) {
                 let line = Dialogue.pick(3100, ["5": nodeLabel(u.node)], fallback: "보스, 이곳 \(nodeLabel(u.node)) 근처에 수상한 사람이 있다는 보고입니다.")
                 enqueue("제보 입수", image: "EVENT12", message: line, focus: u.node)
@@ -1579,7 +1582,7 @@ final class GameModel: ObservableObject {
                 let line = Dialogue.pick(3300, ["5": label], fallback: "보스, \(label) 지역에서는 유력한 정보를 입수할수 없습니다.")
                 enqueue("탐문 결과", image: "EVENT03", message: line, focus: node)
             }
-        } else if roll < threshold + 0.40 {
+        } else if roll < threshold + tipChance + 0.40 {
             jamDetector(minutes: Int.random(in: Rules.detectorJamMinutes), announce: true)
         } else {
             let line = Dialogue.pick(3300, ["5": label], fallback: "보스, \(label) 지역에서는 유력한 정보를 입수할수 없습니다.")
@@ -1608,19 +1611,30 @@ final class GameModel: ObservableObject {
 
     private func resolveInterrogate(_ i: Int) {
         let nm = staff[i].underlingName ?? "부하"
-        staff[i].hasUnderling = false
-        staff[i].underlingName = nil
-        if let u = underlings.firstIndex(where: { $0.name == nm }) {
-            underlings[u].interrogated = true
-        }
-        if !hideoutFound {
+        // 원작 취조(seg11:0x713e): 3틱마다 `rand()%256 < ability3[2]`이면 자백(4000) → 아지트 공개,
+        // 실패하면 4100("자백하지 않습니다")을 띄우고 부하는 그대로 두어 재시도할 수 있다.
+        // 아지트를 이미 찾은 뒤에는 4200("심문 무의미")으로 끝낸다.
+        if hideoutFound {
+            staff[i].hasUnderling = false
+            staff[i].underlingName = nil
+            if let u = underlings.firstIndex(where: { $0.name == nm }) {
+                underlings[u].interrogated = true
+            }
+            let line = Dialogue.pick(4200, ["4": nm], fallback: "보스, \(nm)는 더이상 심문할 필요가 없습니다.")
+            enqueue("취조 완료", image: "EVENT12", message: line)
+        } else if Int.random(in: 0..<256) < (def(i)?.confessRate ?? 0) {
+            staff[i].hasUnderling = false
+            staff[i].underlingName = nil
+            if let u = underlings.firstIndex(where: { $0.name == nm }) {
+                underlings[u].interrogated = true
+            }
             hideoutFound = true
             let hl = nodeLabel(scenario.hideoutNode)
             let line = Dialogue.pick(4000, ["4": nm, "7": hl], fallback: "보스, \(nm)가 실토했습니다. 아지트의 위치는 \(hl) 지역입니다!")
             enqueue("자백", image: "EVENT12", message: line, focus: scenario.hideoutNode, sfx: "HANNOU")
         } else {
-            let line = Dialogue.pick(4200, ["4": nm], fallback: "보스, \(nm)는 더이상 심문할 필요가 없습니다.")
-            enqueue("취조 완료", image: "EVENT12", message: line)
+            let line = Dialogue.pick(4100, ["4": nm], fallback: "보스, \(nm)가 자백하지 않습니다.")
+            enqueue("자백 실패", image: "EVENT12", message: line)
         }
     }
 

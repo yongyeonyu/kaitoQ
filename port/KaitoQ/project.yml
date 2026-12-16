@@ -38,3 +38,4 @@ targets:
         CODE_SIGN_STYLE: Automatic
         OTHER_SWIFT_FLAGS: "$(inherited) -disable-sandbox"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconRetro

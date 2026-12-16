@@ -9,8 +9,8 @@
       [bp+0x12]=attr2 <- 0x301(도로), [bp+0x14]=attr3 <- 0x402(다리)
   지도 DET 링크 레코드(100B, +0x00 클래스)를 전수 대조: 5개 지도 2,218개 링크가
   전부 0x301/0x402/0x404/0x408 중 하나이며, 노드 링크쌍 [이웃,링크번호]와 1:1 일치.
-  타이머/능력치(0x1a20/0x1a4a)는 seg11:0x25bb·0x713e·0x17fc 에서
-  대기 게이지(ms)·말걸기 확률(rand()%256)·하품 임계·발화 표시시간으로 쓰인다.
+  타이머/능력치(0x1a20/0x1a4a)는 seg11:0x25bb·0x17fc·0x3406·0x713e 에서
+  대기 게이지 상한(ms)·하품 임계(0xc44)·탐문 정보 입수 확률(0xc3a, rand()%256)·취조 자백 확률(0xc3c, rand()%256)로 쓰인다.
 """
 import json, struct
 
@@ -52,22 +52,22 @@ def main():
     t["note"] = t["note"] + (
         " | 확정: attrs4=[전철(0x404),배(0x408),도로(0x301),다리(0x402)] 간선별 경로 비용(seg13:0xc10), "
         "timer3=[대기 게이지 상한 ms, 0, 예비(-1=미사용)], "
-        "ability3=[하품까지 대기 횟수, 발화 표시시간 ms, 말걸기 확률/256]")
+        "ability3=[하품까지 대기 횟수, 탐문 정보 입수 확률/256, 취조 자백 확률/256]")
     t["semantics"] = {
         "attrs4": ["costSubway(0x404)", "costFerry(0x408)", "costRoad(0x301)", "costBridge(0x402)"],
         "timer3": ["idleGaugeMaxMs", "unused0", "reserved(-1)"],
-        "ability3": ["yawnCountThreshold", "speechMs", "remarkProbabilityOf256"],
+        "ability3": ["yawnCountThreshold", "investigateTipProbabilityOf256", "interrogationConfessionProbabilityOf256"],
     }
     for i, s in enumerate(g["staff"]):
         a = t["attrs4"][i]; tm = t["timer3"][i]; ab = t["ability3"][i]
         s["costSubway"], s["costFerry"], s["costRoad"], s["costBridge"] = a
         s["idleMs"] = tm[0]
         s["reserved"] = tm[2]
-        s["yawnCount"], s["speechMs"], s["remarkRate"] = ab
+        s["yawnCount"], s["tipRate"], s["confessRate"] = ab
         s.pop("speed", None)
         print(s["name"], "도로", s["costRoad"], "다리", s["costBridge"], "전철", s["costSubway"],
               "배", s["costFerry"], "| idle", s["idleMs"], "yawn", s["yawnCount"],
-              "speech", s["speechMs"], "remark", s["remarkRate"])
+              "tip", s["tipRate"], "confess", s["confessRate"])
     json.dump(g, open(GAME, "w"), ensure_ascii=False, separators=(",", ":"))
 
 if __name__ == "__main__":

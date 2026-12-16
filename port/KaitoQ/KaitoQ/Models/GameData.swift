@@ -83,10 +83,11 @@ struct StaffDef: Codable, Identifiable, Hashable {
     /// 대기 게이지 상한(ms). seg11:0x17fc 가 0xc36 을 이 값으로 클램프한다.
     let idleMs: Int
     let reserved: Int       // timer3[2] (0 또는 -1)
-    /// 하품/지루함 연출 임계 횟수, 발화 표시시간(ms), 말걸기 확률(/256).
+    /// 원작 ability3[0..2]: 하품/지루함 임계 횟수(0xc44), 탐문 정보 입수 확률(/256, 0xc3a), 취조 자백 확률(/256, 0xc3c).
+    /// 근거: seg11:0x25fa(하품), seg11:0x348f→0x35da(`rand()%256 < 0xc3a`), seg11:0x7183→0x718c(`rand()%256 < 0xc3c`).
     let yawnCount: Int
-    let speechMs: Int
-    let remarkRate: Int
+    let tipRate: Int
+    let confessRate: Int
 
     func cost(forLinkClass cls: Int) -> Int {
         switch cls {
