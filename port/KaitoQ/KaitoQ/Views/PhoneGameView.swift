@@ -99,7 +99,7 @@ struct PhoneGameRoot: View {
             if dbg == "menu" { showMenu = true }
             if dbg == "help" { showHelp = true }
             if dbg == "gallery" { showGallery = true }
-            if dbg == "feature" || dbg == "about" || dbg == "strings" { model.showFeatureMenu = true }
+            if dbg == "feature" || dbg == "about" || dbg == "strings" || dbg == "dialogs" { model.showFeatureMenu = true }
             if dbg == "linknum" { model.showLinkNumbers = true }
             if dbg == "balloon" { model.debugSetDest() }
             if dbg == "board" { model.showBoard = true }
@@ -722,7 +722,7 @@ private struct PhoneStaffCard: View {
                                     .foregroundColor(Theme.text)
                                     .frame(width: 34, alignment: .trailing)
                             }
-                            Text(model.conditionLine(i).isEmpty ? PhoneStyle.moodText(s.stamina) : model.conditionLine(i))
+                            Text(model.remarkText(i) ?? (model.conditionLine(i).isEmpty ? PhoneStyle.moodText(s.stamina) : model.conditionLine(i)))
                                 .font(.system(size: 9.5, weight: .semibold))
                                 .foregroundColor(Theme.sub.opacity(0.8))
                                 .lineLimit(1)

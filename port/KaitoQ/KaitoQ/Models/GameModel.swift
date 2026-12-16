@@ -41,6 +41,14 @@ struct StaffState: Codable, Identifiable {
     var checkpointDirection: Int? = nil   // 검문소 설치 시 지정한 방향(0 북 ... 7 북서)
 }
 
+/// 형사 자율 발언(원작 ability3: remarkRate/256 확률, speechMs 표시시간, yawnCount 하품 임계).
+struct StaffRemark: Equatable {
+    let staff: Int
+    let text: String
+    let yawn: Bool
+    let atMinute: Int
+}
+
 struct ThiefState: Codable {
     var node: Int
     var target: Int
@@ -228,6 +236,10 @@ final class GameModel: ObservableObject {
     @Published var qFaceMarker: Bool = false       // 원작 명령 32784 '괴도 표시 바꿈'(Ctrl+Q): Q 마커를 얼굴 아이콘으로 표시
     /// 화면 확대(핀치/버튼) 상태. 확대 중에는 지도 자체 드래그 대신 화면 팬 제스처가 동작한다.
     @Published var screenZoomed: Bool = false
+    /// 형사 자율 발언 버블(원작 seg11:0x713e/0x25bb: 말걸기 확률·표시시간·하품 임계).
+    @Published var staffRemark: StaffRemark? = nil
+    private var staffIdleCount: [Int: Int] = [:]
+    private var lastRemarkBucket: Int = -1
 
     private var pendingPhase: GamePhase? = nil
     private var jamCheckTimer: Double = 60
@@ -395,6 +407,7 @@ final class GameModel: ObservableObject {
         processTransit()
         processLifetimes()
         processStaff(minutes: minutes)
+        processStaffRemarks()
         processThief(minutes: minutes)
         processUnderlings(minutes: minutes)
         processCheckpoint(minutes: minutes)
@@ -756,6 +769,42 @@ final class GameModel: ObservableObject {
         let cost = Double(def(i)?.cost(forLinkClass: cls) ?? 1)
         return cost * 2.0 / 3.0
     }
+    /// 원작 숨김 가속기 Ctrl+Shift+A(0x8015, seg3:0x36a2) 재현.
+    /// 원작은 autodata 0x2c8 테이블의 시나리오명 "MP01".."MP05"를 차례로 넘기며
+    /// 로드 루틴(seg3:0x3714: 이전 데이터 해제 → 검증 → 초기화)을 5회 호출한 뒤
+    /// 개시 루틴(seg3:0x2376)을 1회 호출한다. 포트는 5개 시나리오를 검증하고
+    /// 마지막 시나리오(MP05, 대도시 S의 최대 작전)로 개시한다.
+    @discardableResult
+    func runHiddenAllScenarios() -> Bool {
+        var ok = true
+        for (i, sc) in library.scenarios.enumerated() {
+            let nodesOK = sc.nodes.count >= 100 && sc.nodes.contains { $0.idx == sc.policeNode }
+            let museumOK = !sc.museumNodes.isEmpty && sc.museumNodes.allSatisfy { m in sc.nodes.contains { $0.idx == m } }
+            let hideoutOK = sc.nodes.contains { $0.idx == sc.hideoutNode }
+            let valid = nodesOK && museumOK && hideoutOK
+            if !valid { ok = false }
+            print(String(format: "[HIDDEN] load %@ nodes=%d police=%d museum=%d hideout=%d %@",
+                         sc.map, sc.nodes.count, sc.policeNode, sc.museumNodes.count, sc.hideoutNode,
+                         valid ? "OK" : "FAIL"))
+        }
+        let last = library.scenarios.last
+        print("[HIDDEN] start \(last?.map ?? "?") \(last?.title ?? "") allLoaded=\(ok)")
+        return ok
+    }
+    /// 시뮬레이터 검증용: 시나리오 1의 경찰서 -> 첫 박물관 경로를 형사별로 콘솔에 출력.
+    func debugLogStaffCosts() {
+        guard let sc = library.scenarios.first else { return }
+        let from = sc.policeNode
+        let dest = sc.museumNodes.first ?? sc.hideoutNode
+        for i in 0..<staff.count {
+            let r = route(from: from, to: dest, staff: i)
+            let seq = ([from] + r.nodes).map { nodeLabel($0) }.joined(separator: ">")
+            let clsSeq = zip([from] + r.nodes, r.nodes).map { linkClassName(linkClass($0, $1)) }.joined(separator: ">")
+            let mins = Double(r.cost) * Rules.travelMinutesPerPixel
+            print(String(format: "[STAFFCOST] %@ cost %d min %.0f nodes %d | %@ | %@",
+                         staffName(i), r.cost, mins, r.nodes.count, seq, clsSeq))
+        }
+    }
     /// 형사 카드에 표시할 원작 이동 코스트 요약.
     func staffCostLine(_ i: Int) -> String {
         guard let d = def(i) else { return "" }
@@ -810,6 +859,44 @@ final class GameModel: ObservableObject {
                 break
             }
         }
+    }
+
+    /// 원작 형사 테이블(seg62 0x1a4a)의 자율 발언 규칙.
+    /// - 30분(게임 시간)마다 대기 중인 형사마다 `rand()%256 < remarkRate` 이면 컨디션 대사를 띄운다.
+    /// - 표시 시간은 `speechMs`(ms)를 게임 분으로 환산한 값(최소 10분) 동안 유지한다.
+    /// - 연속으로 발언이 나오지 않으면 `yawnCount`회째에 하품("Z zzzzz", autodata 0x1aa0)을 띄운다.
+    private func processStaffRemarks() {
+        if let r = staffRemark {
+            let keep = max(10, (def(r.staff)?.speechMs ?? 100) / 10)
+            if elapsedMinutes - r.atMinute > keep { staffRemark = nil }
+        }
+        let bucket = elapsedMinutes / 30
+        guard bucket != lastRemarkBucket else { return }
+        lastRemarkBucket = bucket
+        for i in staff.indices where staff[i].status == 0 {
+            guard let d = def(i) else { continue }
+            if Int.random(in: 0..<256) < d.remarkRate {
+                let line = conditionLine(i)
+                if !line.isEmpty {
+                    staffRemark = StaffRemark(staff: i, text: line, yawn: false, atMinute: elapsedMinutes)
+                }
+                staffIdleCount[i] = 0
+            } else {
+                let c = (staffIdleCount[i] ?? 0) + 1
+                if c >= max(1, d.yawnCount) {
+                    staffRemark = StaffRemark(staff: i, text: "Z zzzzz", yawn: true, atMinute: elapsedMinutes)
+                    staffIdleCount[i] = 0
+                } else {
+                    staffIdleCount[i] = c
+                }
+            }
+        }
+    }
+
+    /// 형사 카드에 표시할 현재 발언(자율 발언이 있으면 그것, 없으면 nil → 컨디션 대사).
+    func remarkText(_ i: Int) -> String? {
+        guard let r = staffRemark, r.staff == i else { return nil }
+        return r.yawn ? "\(staffName(i)): \(r.text)" : "\(staffName(i)): \(r.text)"
     }
 
     func staffName(_ i: Int) -> String { def(i)?.name ?? "형사" }

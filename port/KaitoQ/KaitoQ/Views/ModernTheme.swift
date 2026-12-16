@@ -70,3 +70,30 @@ extension View {
             .frame(height: height)
     }
 }
+
+// MARK: - 원작 ACT 팔레트 페이드 오버레이 (검정 페이드 / MPWHITE 플래시)
+
+/// 화면을 검게 덮는 페이드 오버레이. `darkness` 0=없음, 1=완전 검정.
+struct DarknessOverlay: View {
+    let darkness: Double
+    var animation: Animation = .easeInOut(duration: 0.35)
+    var body: some View {
+        Color.black
+            .opacity(min(max(darkness, 0), 1))
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .animation(animation, value: darkness)
+    }
+}
+
+/// MPWHITE 전백 플래시(검거·엔딩 진입 연출). `intensity` 1→0으로 사라진다.
+struct FlashOverlay: View {
+    let intensity: Double
+    var body: some View {
+        Color.white
+            .opacity(min(max(intensity, 0), 1))
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .animation(.easeOut(duration: 0.55), value: intensity)
+    }
+}

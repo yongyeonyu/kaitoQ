@@ -379,3 +379,27 @@ SIMCTL_CHILD_KAITOQ_DEBUG=game xcrun simctl launch <UDID> com.kaitoq.ios
   - 호칭/애칭 `1014~1048`(30개), `7430`, `61207`·`61208`·`61212`·`61215`·`61216` → 기능 메뉴 **"원작 문자열 보관함"**(`OriginalStringsView`, 스크롤 목록)에 원문·ID와 함께 수록. `61207`(256컬러 경고)·`61208`(메모리 부족)·`61215/61216`(CD-ROM 타이틀)·`7430`(Q에게 잡힌 형사)은 iOS/포트에 대응 상황이 없어 게임 로직에는 연결하지 않았다.
 - **결과**: 문자열 테이블 1,120개 중 미사용 = **84개(MFC 프레임워크 전용, 이식 대상 아님)** → **게임 문자열 미배선 0개**.
 - **검증**: 디버그 훅 `strings` 추가(`RootView` 라우트·`GameView`·`PhoneGameView`·`FeatureMenuView`). 스크린샷 `screenshots_v2/ui7_ipad_{strings,feature,card,select}.png`, `screenshots_iphone18_v2/ui7_{strings,feature,card}.png` — 문자열 보관함 61204~61216 표시, 기능 메뉴 힌트 바 "새로운 게임 시작"·"원작 문자열 보관함" 버튼, 직원 카드 "아무 문제 없습니다."(5700 블록), 지도 선택 제목 "지도 선택 — 파노라마 탐정게임 괴도Q" 확인. BalanceSim 5개 시나리오×2판 정상 완료. Debug/Release `** BUILD SUCCEEDED **`. Release → iPhone 11 Pro(00008030-001628201AD2802E) 설치·실행 성공, iPad Pro 12.9·iPhone 18 Pro Max는 오프라인/잠금(`CoreDeviceError error 4016`)으로 재설치 보류.
+
+### 8.11 RE 잔여 항목 마무리 — 형사 테이블 규칙 반영 · Ctrl+Shift+A · ACT 페이드 · 원작 다이얼로그 (v3 후속 6)
+- **① 형사 테이블(`origStaffTables`) 의미 확정 및 규칙 반영**
+  - **attrs4(`0x19e8`, 4워드) = 간선 클래스별 경로 비용**: `seg13:0xc10`(형사 다이아로그/경로 생성)은 간선 클래스에 따라 호출자가 넘긴 4값 중 하나를 고른다 — `0x404`→`[bp+0xe]`(attr0), `0x408`→`[bp+0x10]`(attr1), `0x301`→`[bp+0x12]`(attr2), `0x402`→`[bp+0x14]`(attr3). 지도 `MPxxINIT.DET`의 100B 링크 레코드(`+0x00` 클래스, `+0x06` 링크번호, `+0x08/+0x0A` 시작/도착 노드)를 5개 지도 전수 대조해 **2,218개 링크가 전부 `0x301`(도로)/`0x402`(다리)/`0x404`(전철)/`0x408`(배)** 중 하나이며 노드 링크쌍 `[이웃, 링크번호]`와 1:1 일치함을 확인 → `work/re/gen_staffrules.py`가 `maps.json`에 `linkClasses`(링크번호→클래스)를 생성.
+    - 값: 이원일 `[1,1,2,1]`, 서광섭 `[2,2,2,2]`, 박영수 `[2,1,1,1]`, 양성용 `[1,1,2,1]`, 박선 `[1,1,1,1]`, 김정근 `[1,1,2,1]`, 안한모 `[2,2,1,3]` = `[전철, 배, 도로, 다리]`.
+    - 포트: `GameData.swift` `LinkClass`(road 0x301/bridge 0x402/subway 0x404/ferry 0x408)·`StaffDef.cost(forLinkClass:)`, `GameModel.edgeWeight`/`staffTravelFactor`(원작 평균 비용 1.5 = 배율 1.0 → 비용 1→0.667, 2→1.333, 3→2.0)·`linkClass(_:_:)`·`linkClassName`. `route(from:to:staff:)`·`shortestPath(from:to:staff:)`가 형사별 가중치로 탐색하고, `transitKind`는 DET 링크 클래스(전철 0x404→1, 배 0x408→2, 도로/다리→0)를 우선 사용한다. 카드에 `이동 코스트 도로·다리·전철·배` 표시(`staffCostLine`).
+  - **timer3(`0x1a20`, 3워드) = [대기 게이지 상한 ms, 0, 예비(0/−1)]**: `seg11:0x17fc`가 `[0xc36] += delta` 후 `0..[0xc34]`로 클램프(값 20000~30000).
+  - **ability3(`0x1a4a`, 3워드) = [하품 임계 횟수, 발화 표시시간 ms, 말걸기 확률/256]**: `[0xc44]`는 `seg11:0x25fa`에서 카운터 `[0xc42]`와 비교(1~5), `[0xc3a]`는 `seg11:0x3c1b` `÷10+1` 산술(20~250), `[0xc3c]`는 `seg11:0x718c` `rand()%256 < 값` 확률(20~250 → 7.8~97.7%).
+    - 포트: `GameModel.processStaffRemarks()` — 게임 시간 30분마다 대기 중(`status == 0`) 형사별 `rand()%256 < remarkRate`면 원작 5700 컨디션 대사를, 연속 `yawnCount`회 무발언이면 하품(`"Z zzzzz"`, autodata `0x1aa0`)을 `@Published var staffRemark`로 띄운다. 표시 시간은 `speechMs`(ms)를 게임 분으로 환산(최소 10분). iPad `StaffCardWindow`·iPhone `PhoneStaffCard`가 `remarkText(i)`를 우선 표시.
+- **② `Ctrl+Shift+A`(0x8015) 숨김 핸들러 확정·이식**
+  - `seg3:0x36a2`: 가드(`seg54:0x6fc`/`0x712`) 확인 후 autodata `0x2c8..0x2d8`의 **5개 far 포인터(reloc seg62) = "MP01".."MP05" 문자열**을 차례로 넘기며 `seg3:0x3714(this, 이름)`를 5회 호출하고, 루프 후 `seg3:0x2376(this)`(개시)를 1회 호출.
+  - `seg3:0x3714`: `0x13c2`(이전 데이터 해제: `seg54:0xa84` 후 `[this+0x4c..0x4e]=0`) → `0x1308`(검증, 실패 시 중단) → `seg14:0x7c` → `seg6:0x9f2` → `seg3:0x22b2`(키 생성: `".\DATA\%sINIT.DET"`/`"%sUSER.DET"`) → `seg6:0x1894`. 즉 **5개 시나리오 데이터를 차례로 로드한 뒤 마지막(MP05)으로 게임 개시**하는 개발/테스트용 숨김 단축키.
+  - 포트: `GameModel.runHiddenAllScenarios()`(5개 시나리오 노드/경찰서/박물관/아지트 검증 로그 `[HIDDEN]`) + `RootView.onHiddenAllScenarios` → 시나리오 4(MP05 `대도시 S의 최대 작전`)로 개시. `GameView.shortcutOverlay`에 `Ctrl+Shift+A` 버튼, 디버그 훅 `hidden`.
+- **③ ACT 팔레트 페이드·명도 연출**
+  - `work/re/gen_palettes.py` → `Resources/Data/palette_fades.json`: 17개 ACT(768B)의 휘도에서 단계별 "어두움(1−휘도/최종)" 산출.
+    - 타이틀 `OPENPAL0→1→2` = `[0.503, 0.034, 0.0]` (근거: `seg40:0x5e1..0x662`가 `[0x6020]/[0x6038]/[0x6050]` far 포인터(OPENPAL0/1/2)를 `seg12:0x184` 768B 팔레트 로더로 `this+0x38/+0x43c/+0x840`에 순서대로 로드).
+    - 엔딩 `ENDMSG1..6` = `[0.211, 0.169, 0.126, 0.084, 0.042, 0.0]` (채널당 +8씩 6단계; `ENDING.ACT`는 `seg39:0x2b2`에서 로드).
+    - 지도 `DET_00..03` = 명도 변주 `DET_03`만 기준 대비 0.124 어두움(모달 열림 시 적용). `MPWHITE` 전백 플래시, `BLACK` 전흑.
+  - 포트: `GameData.swift` `PaletteFade`(JSON 로드) + `ModernTheme.swift` `DarknessOverlay`/`FlashOverlay`. 적용: `TitleView` 3단계 페이드 인, `GameView` 모달(이벤트·기능 메뉴·저장/불러오기·정보·검문소 선택·자료실) 열림 시 지도 디밍, `EndingView` MPWHITE 플래시→ENDMSG 6단계 페이드, `GameOverView` BLACK 페이드 인.
+- **④ 원작 다이얼로그 레이아웃(0x8005)**
+  - `work/re/gen_dialogs.py` → `Resources/Data/orig_dialogs.json`: 게임 고유 4종 — `32868` 괴도Q에 대하여(217×55 DLU, 아이콘+2줄+OK), `32869` 지도 최대크기 선택(257×98, 슈퍼 VGA/VGA 버튼), `32923` 파노라마 탐정게임 괴도Q(196×40, 14pt), `33078` 지도의 선택(116×136, 시나리오 버튼 5 + 취소 + 주의문).
+  - 포트: `Views/ModernExtras.swift` `OriginalDialogView`(DLU×2px, Win95 타이틀 바·회색 패널·버튼/스태틱) + `OriginalDialogsView`(4종 탭 열람). 기능 메뉴 **"원작 다이얼로그"** 버튼, 디버그 훅 `dialogs`(+`KAITOQ_DIALOG=<id>`로 선택).
+- **검증**: 시뮬레이터 Debug `BUILD SUCCEEDED`; `BalanceSim` 5개 시나리오×2판 **10/10 승리**(리포트 작성 시점의 헤드리스 시뮬레이션 기준); 스크린샷 `screenshots_v2/ui8_{title_early,title_final,dim,victory_early,victory_late,dead,dlg_32868,dlg_32869,dlg_33078}.png` — 기능 메뉴 열림 시 지도 디밍, 원작 다이얼로그 33078(지도의 선택)·32868(괴도Q에 대하여) 레이아웃 확인. `hidden` 훅 콘솔 로그: `[HIDDEN] load MP01..MP05 … OK` → `[HIDDEN] start MP05 대도시 S의 최대 작전 allLoaded=true`.
+- **문서**: 본 절 및 `LIMITATIONS.md` 6차 갱신.

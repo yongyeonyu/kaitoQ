@@ -11,6 +11,8 @@ struct TitleView: View {
     @State private var showGallery = false
     @State private var latest: (slot: Int, saved: SavedGame)? = nil
     @State private var pulse = false
+    /// 원작 타이틀 페이드 인(OPENPAL0 → OPENPAL1 → OPENPAL2, DET.EXE seg40:0x5e1).
+    @State private var fadeLevel: Double = 1.0
 
     var body: some View {
         GeometryReader { geo in
@@ -94,6 +96,7 @@ struct TitleView: View {
             .onTapGesture {
                 if !showAbout && !showCredits && !showGallery { onNewGame() }
             }
+            DarknessOverlay(darkness: fadeLevel, animation: .easeInOut(duration: 0.45))
         }
         .ignoresSafeArea()
         .overlay {
@@ -104,6 +107,10 @@ struct TitleView: View {
         .onAppear {
             latest = SaveManager.latest()
             withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { pulse = true }
+            let stages = PaletteFade.titleDarkness
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { fadeLevel = PaletteFade.step(stages, 0) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { fadeLevel = PaletteFade.step(stages, 1) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.35) { fadeLevel = PaletteFade.step(stages, 2) }
         }
     }
 

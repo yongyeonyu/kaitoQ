@@ -408,7 +408,7 @@ struct StaffCardWindow: View {
                                     .foregroundColor(Theme.text)
                                     .frame(width: 28, alignment: .trailing)
                             }
-                            Text(model.conditionLine(i).isEmpty ? moodText(s.stamina) : model.conditionLine(i))
+                            Text(model.remarkText(i) ?? (model.conditionLine(i).isEmpty ? moodText(s.stamina) : model.conditionLine(i)))
                                 .font(.system(size: 9, weight: .semibold))
                                 .foregroundColor(Theme.sub.opacity(0.8))
                             Text(model.staffCostLine(i))

@@ -40,6 +40,10 @@ struct RootView: View {
                     onRetry: {
                         gameToken = UUID()
                         route = .game(scenarioIndex: idx, snapshot: nil)
+                    },
+                    onHiddenAllScenarios: {
+                        gameToken = UUID()
+                        route = .game(scenarioIndex: max(GameLibrary.shared.scenarios.count - 1, 0), snapshot: nil)
                     }
                 )
                 .id(gameToken)
@@ -69,7 +73,7 @@ struct RootView: View {
             print("[BalanceSim] end")
         case "select":
             route = .scenarioSelect
-        case "game", "victory", "defeat", "play", "street", "nodes", "save", "events", "info", "dosave", "zoom", "zoom2", "checkpoint", "menu", "board", "help", "picker", "squad", "squadclose", "transit", "lifetime", "dead", "route", "gallery", "feature", "about", "strings", "linknum", "qface", "keys", "card", "balloon", "export", "origending":
+        case "game", "victory", "defeat", "play", "street", "nodes", "save", "events", "info", "dosave", "zoom", "zoom2", "checkpoint", "menu", "board", "help", "picker", "squad", "squadclose", "transit", "lifetime", "dead", "route", "gallery", "feature", "about", "strings", "dialogs", "linknum", "qface", "keys", "card", "balloon", "export", "origending", "staffcost", "hidden":
             route = .game(scenarioIndex: idx, snapshot: nil)
         default:
             break

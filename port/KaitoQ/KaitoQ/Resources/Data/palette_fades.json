@@ -1,0 +1,86 @@
+{
+ "source": "DET.EXE seg40:0x5e1(OPENPAL0..2), seg39:0x2b2(ENDING/ENDMSG), autodata 0x1a/0x2e/0x41(DET_%02d/MPWHITE/BLACK)",
+ "title": [
+  {
+   "act": "OPENPAL0",
+   "luminance": 67.73,
+   "darkness": 0.503
+  },
+  {
+   "act": "OPENPAL1",
+   "luminance": 131.48,
+   "darkness": 0.034
+  },
+  {
+   "act": "OPENPAL2",
+   "luminance": 136.16,
+   "darkness": 0.0
+  }
+ ],
+ "ending": [
+  {
+   "act": "ENDMSG1",
+   "luminance": 149.18,
+   "darkness": 0.211
+  },
+  {
+   "act": "ENDMSG2",
+   "luminance": 157.14,
+   "darkness": 0.169
+  },
+  {
+   "act": "ENDMSG3",
+   "luminance": 165.11,
+   "darkness": 0.126
+  },
+  {
+   "act": "ENDMSG4",
+   "luminance": 173.08,
+   "darkness": 0.084
+  },
+  {
+   "act": "ENDMSG5",
+   "luminance": 181.05,
+   "darkness": 0.042
+  },
+  {
+   "act": "ENDMSG6",
+   "luminance": 189.02,
+   "darkness": 0.0
+  }
+ ],
+ "map": [
+  {
+   "act": "DET_00",
+   "luminance": 136.99,
+   "darkness": 0.0
+  },
+  {
+   "act": "DET_01",
+   "luminance": 124.89,
+   "darkness": 0.0
+  },
+  {
+   "act": "DET_02",
+   "luminance": 119.02,
+   "darkness": 0.0
+  },
+  {
+   "act": "DET_03",
+   "luminance": 104.25,
+   "darkness": 0.124
+  }
+ ],
+ "flash": {
+  "act": "MPWHITE",
+  "luminance": 244.63
+ },
+ "black": {
+  "act": "BLACK",
+  "luminance": 9.55
+ },
+ "endingBase": {
+  "act": "ENDING",
+  "luminance": 110.05
+ }
+}

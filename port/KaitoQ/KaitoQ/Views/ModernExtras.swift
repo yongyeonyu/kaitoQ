@@ -46,6 +46,7 @@ struct FeatureMenuView: View {
     @State private var status: String?
     @State private var showAbout = false
     @State private var showStrings = false
+    @State private var showDialogs = false
     /// 원작 명령 설명(문자열 32768..32787) — 마지막으로 누른 항목의 설명을 하단에 표시.
     @State private var hint: String = Dialogue.commandHint(32768, fallback: "새로운 게임 시작")
 
@@ -194,6 +195,10 @@ struct FeatureMenuView: View {
                                 audio.playSFX("OPEN")
                                 showStrings = true
                             }
+                            WinButton(title: "원작 다이얼로그", fontSize: 10.5, minHeight: compact ? 32 : 0) {
+                                audio.playSFX("OPEN")
+                                showDialogs = true
+                            }
                             WinButton(title: "닫기", fontSize: 11, highlight: true, minHeight: compact ? 32 : 0) {
                                 model.showFeatureMenu = false
                             }
@@ -210,6 +215,9 @@ struct FeatureMenuView: View {
             if showStrings {
                 OriginalStringsView(compact: compact) { showStrings = false }
             }
+            if showDialogs {
+                OriginalDialogsView(compact: compact) { showDialogs = false }
+            }
         }
         .sheet(item: $shareItem) { item in
             ShareSheet(items: [item.url])
@@ -218,6 +226,7 @@ struct FeatureMenuView: View {
             let dbg = ProcessInfo.processInfo.environment["KAITOQ_DEBUG"]
             if dbg == "about" { showAbout = true }
             if dbg == "strings" { showStrings = true }
+            if dbg == "dialogs" { showDialogs = true }
         }
     }
 }
@@ -393,6 +402,179 @@ struct OriginalAssetsView: View {
             }
             .frame(maxWidth: 640)
             .padding(.horizontal, 20)
+        }
+    }
+}
+
+// MARK: - 원작 다이얼로그 템플릿 (DET.EXE 0x8005 → orig_dialogs.json)
+
+struct OrigDialogFile: Codable {
+    struct Item: Codable, Identifiable {
+        let ctrlId: Int?
+        let cls: String
+        let x: Int
+        let y: Int
+        let cx: Int
+        let cy: Int
+        let style: Int
+        let text: String
+        var id: String { "\(cls)-\(x)-\(y)-\(cx)-\(cy)-\(text.prefix(8))" }
+        enum CodingKeys: String, CodingKey { case ctrlId = "id", cls, x, y, cx, cy, style, text }
+    }
+    struct Dialog: Codable, Identifiable {
+        let id: Int
+        let title: String
+        let x: Int
+        let y: Int
+        let cx: Int
+        let cy: Int
+        let items: [Item]
+    }
+    let dluToPx: Double
+    let dialogs: [Dialog]
+}
+
+enum OrigDialogs {
+    static let data: OrigDialogFile? = {
+        guard let url = Bundle.main.url(forResource: "orig_dialogs", withExtension: "json"),
+              let raw = try? Data(contentsOf: url),
+              let d = try? JSONDecoder().decode(OrigDialogFile.self, from: raw) else { return nil }
+        return d
+    }()
+    static var list: [OrigDialogFile.Dialog] { data?.dialogs ?? [] }
+    /// 10pt 굴림 기준 1 DLU = 2px (Win16 MulDiv(dlu, baseUnitX, 4), baseUnitX=8).
+    static let dlu: CGFloat = 2.0
+}
+
+/// DET.EXE 다이얼로그 템플릿(DLGTEMPLATE)을 원작 좌표 그대로 그리는 Win95 풍 박스.
+struct OriginalDialogView: View {
+    let dialog: OrigDialogFile.Dialog
+    var onButton: ((OrigDialogFile.Item) -> Void)? = nil
+    private let s = OrigDialogs.dlu
+
+    var body: some View {
+        let w = CGFloat(dialog.cx) * s
+        let h = CGFloat(dialog.cy) * s
+        ZStack(alignment: .topLeading) {
+            Color(red: 0.78, green: 0.78, blue: 0.78)
+            VStack(spacing: 0) {
+                HStack(spacing: 4) {
+                    Text(dialog.title)
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 4)
+                .frame(width: w - 4, height: 18)
+                .background(LinearGradient(colors: [Color(red: 0.0, green: 0.0, blue: 0.55),
+                                                    Color(red: 0.12, green: 0.38, blue: 0.78)],
+                                           startPoint: .leading, endPoint: .trailing))
+                ZStack(alignment: .topLeading) {
+                    ForEach(dialog.items) { item in
+                        control(item)
+                    }
+                }
+                .frame(width: w - 4, height: h - 22, alignment: .topLeading)
+            }
+            .padding(2)
+        }
+        .frame(width: w, height: h, alignment: .topLeading)
+        .overlay(Rectangle().stroke(Color.black, lineWidth: 1))
+        .shadow(color: .black.opacity(0.5), radius: 6, x: 0, y: 3)
+    }
+
+    @ViewBuilder
+    private func control(_ it: OrigDialogFile.Item) -> some View {
+        let px = CGFloat(it.x) * s
+        let py = CGFloat(it.y) * s
+        let cw = CGFloat(it.cx) * s
+        let ch = CGFloat(it.cy) * s
+        let hasCtrlChar = it.text.unicodeScalars.contains { $0.value < 32 && $0.value != 10 }
+        if it.cls == "BUTTON" {
+            Button(action: { onButton?(it) }) {
+                Text(it.text)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(.black)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: cw, height: ch)
+                    .background(Color(white: 0.78))
+                    .overlay(Rectangle().stroke(Color(white: 0.3), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .offset(x: px, y: py)
+        } else if hasCtrlChar {
+            // 32868 첫 STATIC = SS_ICON(리소스 아이콘 자리) → 원작 Q 얼굴로 대체
+            Image(uiImage: AssetLoader.uiImage("FACE80") ?? UIImage())
+                .resizable().interpolation(.high).scaledToFit()
+                .frame(width: cw, height: ch)
+                .offset(x: px, y: py)
+        } else {
+            Text(it.text)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundColor(.black)
+                .lineSpacing(1)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: cw, height: ch, alignment: .topLeading)
+                .offset(x: px, y: py)
+        }
+    }
+}
+
+/// 원작 다이얼로그 4종(32868 About · 32869 지도 최대크기 · 32923 타이틀 통지 · 33078 지도의 선택) 열람.
+struct OriginalDialogsView: View {
+    var compact: Bool = false
+    let onClose: () -> Void
+    @State private var sel = 0
+
+    private var list: [OrigDialogFile.Dialog] { OrigDialogs.list }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { onClose() }
+            BevelBox {
+                VStack(spacing: 0) {
+                    TitleStrip(text: "원작 다이얼로그 레이아웃 — DET.EXE 0x8005 템플릿")
+                    if list.isEmpty {
+                        Text("다이얼로그 데이터를 불러오지 못했습니다.").font(.system(size: 12)).foregroundColor(Theme.sub).padding(20)
+                    } else {
+                        HStack(spacing: 6) {
+                            ForEach(Array(list.enumerated()), id: \.element.id) { idx, d in
+                                Button(action: { sel = idx }) {
+                                    Text("\(d.id) \(d.title.isEmpty ? "—" : d.title)")
+                                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                        .foregroundColor(sel == idx ? Theme.accent : Theme.sub)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 8).padding(.vertical, 4)
+                                        .background(Capsule().fill(sel == idx ? Theme.accent.opacity(0.18) : Theme.card2))
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.top, 8)
+                        let d = list[min(sel, list.count - 1)]
+                        ScrollView([.horizontal, .vertical]) {
+                            VStack(spacing: 6) {
+                                OriginalDialogView(dialog: d)
+                                Text("ID \(d.id) · \(d.cx)×\(d.cy) DLU → \(Int(CGFloat(d.cx) * OrigDialogs.dlu))×\(Int(CGFloat(d.cy) * OrigDialogs.dlu))px · 컨트롤 \(d.items.count)개")
+                                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                    .foregroundColor(Theme.sub.opacity(0.8))
+                            }
+                            .padding(14)
+                        }
+                        .frame(maxWidth: 640, maxHeight: 330)
+                    }
+                    WinButton(title: "닫기", fontSize: 12, highlight: true, minHeight: 34) { onClose() }
+                        .frame(width: 120)
+                        .padding(.vertical, 8)
+                }
+            }
+            .frame(maxWidth: 680)
+            .padding(.horizontal, 20)
+        }
+        .onAppear {
+            if let v = ProcessInfo.processInfo.environment["KAITOQ_DIALOG"].flatMap({ Int($0) }),
+               let i = list.firstIndex(where: { $0.id == v }) { sel = i }
         }
     }
 }

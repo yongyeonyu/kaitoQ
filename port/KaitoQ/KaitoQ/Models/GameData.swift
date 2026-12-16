@@ -226,3 +226,46 @@ enum SaveManager {
         return best
     }
 }
+
+// MARK: - 원작 ACT 팔레트 페이드 단계 (DET.EXE seg40:0x5e1 / seg39:0x2b2 / autodata 0x1a·0x2e·0x41)
+
+/// `palette_fades.json` — 17개 ACT 팔레트(768B VGA) 휘도에서 산출한 단계별 "어두움"(0=원본, 1=완전 검정).
+struct PaletteFadeData: Codable {
+    struct Stage: Codable { let act: String; let luminance: Double; let darkness: Double? }
+    struct Luminance: Codable { let act: String; let luminance: Double }
+    let title: [Stage]      // OPENPAL0 → OPENPAL1 → OPENPAL2 (타이틀 페이드 인 3단계)
+    let ending: [Stage]     // ENDMSG1 → … → ENDMSG6 (엔딩 메시지 페이드 6단계)
+    let map: [Stage]        // DET_00(밝음) … DET_03(어두움) 지도 명도 변주
+    let flash: Luminance    // MPWHITE 전백 플래시
+    let black: Luminance    // BLACK 전흑
+    let endingBase: Luminance
+}
+
+enum PaletteFade {
+    static let data: PaletteFadeData? = {
+        guard let url = Bundle.main.url(forResource: "palette_fades", withExtension: "json"),
+              let raw = try? Data(contentsOf: url),
+              let d = try? JSONDecoder().decode(PaletteFadeData.self, from: raw) else { return nil }
+        return d
+    }()
+    /// 타이틀 페이드 인 검정 오버레이 불투명도(단계별). 데이터가 없으면 고전적 3단계 값.
+    static var titleDarkness: [Double] {
+        let v = (data?.title ?? []).compactMap { $0.darkness }
+        return v.isEmpty ? [0.50, 0.03, 0.0] : v
+    }
+    /// 엔딩 메시지 페이드 검정 오버레이 불투명도.
+    static var endingDarkness: [Double] {
+        let v = (data?.ending ?? []).compactMap { $0.darkness }
+        return v.isEmpty ? [0.21, 0.17, 0.13, 0.08, 0.04, 0.0] : v
+    }
+    /// 모달(대화·기능 메뉴·이벤트) 열림 시 지도 어둡기 — 원작 DET_03(지도 팔레트 최저 명도) 기준.
+    static var mapDim: Double {
+        if let v = data?.map.last?.darkness { return v }
+        return 0.124
+    }
+    /// 단계 수 기준 보간(애니메이션용).
+    static func step(_ arr: [Double], _ i: Int) -> Double {
+        guard !arr.isEmpty else { return 0 }
+        return arr[min(max(i, 0), arr.count - 1)]
+    }
+}

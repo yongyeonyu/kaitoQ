@@ -10,6 +10,9 @@ struct EndingView: View {
     @State private var appear = false
     @State private var showOriginal = false
     @State private var origStep = 0
+    /// 원작 엔딩 연출: MPWHITE 전백 플래시 → ENDMSG1..6 점진 페이드(seg39:0x2b2).
+    @State private var flash: Double = 1.0
+    @State private var fadeStage = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -81,11 +84,19 @@ struct EndingView: View {
                 .padding(.horizontal, 20)
                 .opacity(appear ? 1 : 0)
             }
+            FlashOverlay(intensity: flash)
+            DarknessOverlay(darkness: PaletteFade.step(PaletteFade.endingDarkness, fadeStage),
+                            animation: .easeInOut(duration: 0.18))
         }
         .ignoresSafeArea()
         .onAppear {
             withAnimation(.easeOut(duration: 0.8)) { appear = true }
             audio.playBGM("HAPPY")
+            flash = 0.0
+            let steps = PaletteFade.endingDarkness.count
+            for k in 0..<steps {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35 + Double(k) * 0.16) { fadeStage = k }
+            }
             if ProcessInfo.processInfo.environment["KAITOQ_DEBUG"] == "origending" {
                 origStep = 0
                 showOriginal = true
@@ -153,6 +164,8 @@ struct GameOverView: View {
     let onReturn: () -> Void
     @EnvironmentObject var model: GameModel
     @EnvironmentObject var audio: AudioEngine
+    /// 원작 BLACK.ACT 전흑에서 서서히 밝아지는 패배 연출.
+    @State private var fade: Double = 1.0
 
     var body: some View {
         GeometryReader { geo in
@@ -192,9 +205,13 @@ struct GameOverView: View {
                 }
                 .padding(compact ? 12 : 20)
             }
+            DarknessOverlay(darkness: fade, animation: .easeInOut(duration: 0.9))
         }
         .ignoresSafeArea()
-        .onAppear { audio.playBGM("GAMEOVER") }
+        .onAppear {
+            audio.playBGM("GAMEOVER")
+            fade = 0.0
+        }
     }
 
     private var defeatLine: String {

@@ -5,6 +5,8 @@ import UIKit
 struct GameView: View {
     let onExitToTitle: () -> Void
     let onRetry: () -> Void
+    /// 원작 숨김 가속기 Ctrl+Shift+A(0x8015): 5개 시나리오 데이터를 차례로 로드한 뒤 마지막(MP05)으로 개시.
+    let onHiddenAllScenarios: () -> Void
     @EnvironmentObject var audio: AudioEngine
     @StateObject private var model: GameModel
 
@@ -21,9 +23,11 @@ struct GameView: View {
     private static let zoomStep: CGFloat = 0.5
 
     init(scenarioIndex: Int, snapshot: GameSnapshot?,
-         onExitToTitle: @escaping () -> Void, onRetry: @escaping () -> Void) {
+         onExitToTitle: @escaping () -> Void, onRetry: @escaping () -> Void,
+         onHiddenAllScenarios: @escaping () -> Void = {}) {
         self.onExitToTitle = onExitToTitle
         self.onRetry = onRetry
+        self.onHiddenAllScenarios = onHiddenAllScenarios
         _model = StateObject(wrappedValue: GameModel(scenarioIndex: scenarioIndex, snapshot: snapshot))
     }
 
@@ -239,6 +243,13 @@ struct GameView: View {
                 .allowsHitTesting(false)
             }
 
+            // 원작 지도 팔레트 명도 변주(DET_00..03): 모달(이벤트·기능 메뉴·저장/불러오기·정보)이
+            // 열려 있는 동안 지도를 DET_03 수준으로 어둡게 한다.
+            let modalOpen = model.activeEvent != nil || model.showFeatureMenu || model.showSaveLoad != nil
+                || model.showInfo != nil || model.showCheckpointPicker || showGallery
+            DarknessOverlay(darkness: modalOpen ? PaletteFade.mapDim : 0.0)
+                .frame(width: 800, height: 600)
+
             if let ev = model.activeEvent {
                 EventDialog(event: ev) { model.dismissEvent() }
             }
@@ -268,6 +279,7 @@ struct GameView: View {
     /// - Ctrl+Shift+N → 0x800b 연결 번호 표시 / Ctrl+Q → 0x8010 괴도 표시 바꿈
     /// - Ctrl+L(0x8001)·Ctrl+Shift+L(0x8014 `*.DET` 대화상자) → 불러오기 / Ctrl+S(0x8002) 저장
     /// - Ctrl+M(0x8004) 게임 데이타 EPS 작성 / Ctrl+N(0x8000) 새로운 게임 시작(타이틀 복귀)
+    /// - Ctrl+Shift+A(0x8015, 숨김) 5개 시나리오 데이터를 차례로 로드한 뒤 마지막 시나리오(MP05)로 개시
     private var shortcutOverlay: some View {
         ZStack {
             ForEach(0..<6, id: \.self) { i in
@@ -295,6 +307,11 @@ struct GameView: View {
             shortcutButton("l", [.control, .shift]) { openSaveLoad(.load) }
             shortcutButton("s", [.control]) { openSaveLoad(.save) }
             shortcutButton("m", [.control]) { exportEPS() }
+            shortcutButton("a", [.control, .shift]) {
+                audio.playSFX("KAN")
+                model.runHiddenAllScenarios()
+                onHiddenAllScenarios()
+            }
         }
         .allowsHitTesting(false)
     }
@@ -349,6 +366,14 @@ struct GameView: View {
             model.debugSkipEvents()
             model.debugDemoPlay()
             model.debugSkipEvents()
+        case "staffcost":
+            model.debugSkipEvents()
+            model.debugLogStaffCosts()
+        case "hidden":
+            if model.scenarioIndex != 4 {
+                model.runHiddenAllScenarios()
+                onHiddenAllScenarios()
+            }
         case "info":
             model.debugSkipEvents()
             model.showInfo = .detector
@@ -389,7 +414,7 @@ struct GameView: View {
             model.debugAdvance(minutes: 95)
             _ = model.save(slot: 1)
             model.showSaveLoad = .load
-        case "feature", "about", "strings":
+        case "feature", "about", "strings", "dialogs":
             model.debugSkipEvents()
             model.showFeatureMenu = true
         case "linknum":
