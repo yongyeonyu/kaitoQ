@@ -18,3 +18,6 @@ work/config/
 
 # 시스템
 .DS_Store
+
+# 업스케일 작업용 임시 도구/모델 (재생성 가능)
+work/upscale/
