@@ -835,6 +835,18 @@ final class GameModel: ObservableObject {
         print("[FATIGUE] end gauge=\(Int(fatigueGaugeMs(0))) level=\(fatigueLevel(0)) tier=\(fatigueTier(0))")
     }
 
+    /// 디버그 훅(refuse): 0번 형사의 피로 게이지를 상한으로 채우고 탐문 명령을 내려
+    /// 원작 거부 규칙(등급 ≥ 4 → 1250 블록 `staff*2+rand%2`)이 실제 대사 창으로 뜨는지 검증한다.
+    func debugShowRefusal() {
+        debugSkipEvents()
+        if staffFatigue.count != staff.count { staffFatigue = Array(repeating: 0, count: staff.count) }
+        if let d = def(0) { staffFatigue[0] = Double(max(d.idleMs, 1)) }
+        if staff[0].status != 0 { staff[0].status = 0 }
+        print("[REFUSE] staff=\(staffName(0)) gauge=\(Int(fatigueGaugeMs(0))) tier=\(fatigueTier(0)) stamina=\(Int(staff[0].stamina))")
+        commandInvestigate(0)
+        print("[REFUSE] event=\(activeEvent != nil) notice=\(notice)")
+    }
+
     /// 형사 카드에 표시할 원작 이동 코스트 요약.
     func staffCostLine(_ i: Int) -> String {
         guard let d = def(i) else { return "" }
@@ -1106,9 +1118,9 @@ final class GameModel: ObservableObject {
             setNotice("\(staffName(i)) — 이미 \(nodeLabel(dest))에 있습니다.")
             return
         }
-        guard staff[i].stamina >= Rules.minStaminaToAct else {
+        guard staff[i].stamina >= Rules.minStaminaToAct && fatigueTier(i) < 4 else {
             enqueue("체력 소진", image: faceName(i),
-                    message: Dialogue.pick(1250, fallback: "보스, 더이상의 일은 할수가 없습니다. 쉴수있게 해주십시요!"), focus: staff[i].node)
+                    message: Dialogue.refusalLine(staff: i, fallback: "보스, 더이상의 일은 할수가 없습니다. 쉴수있게 해주십시요!"), focus: staff[i].node)
             return
         }
         let r = route(from: staff[i].node, to: dest, staff: i)
@@ -1129,7 +1141,7 @@ final class GameModel: ObservableObject {
         staff[i].travelTotal = max(1, Double(p.cost) * Rules.travelMinutesPerPixel)
         staff[i].travelDone = 0
         selectedStaff = i
-        let ack = Dialogue.ack()
+        let ack = Dialogue.ack(staff: i)
         if dest == scenario.policeNode {
             setNotice("\(staffName(i)) — \(Dialogue.message(7140, fallback: "현재, 경찰서로 돌아오고있습니다. 걱정하지 마십시요."))")
         } else {
@@ -1167,16 +1179,16 @@ final class GameModel: ObservableObject {
 
     func commandInvestigate(_ i: Int) {
         guard canAct(i) else { return }
-        guard staff[i].stamina >= Rules.minStaminaToInvestigate else {
+        guard staff[i].stamina >= Rules.minStaminaToInvestigate && fatigueTier(i) < 4 else {
             enqueue("체력 소진", image: faceName(i),
-                    message: Dialogue.pick(1250, fallback: "보스, 더이상의 일은 할수가 없습니다. 쉴수있게 해주십시요!"), focus: staff[i].node)
+                    message: Dialogue.refusalLine(staff: i, fallback: "보스, 더이상의 일은 할수가 없습니다. 쉴수있게 해주십시요!"), focus: staff[i].node)
             return
         }
         staff[i].status = 3
         staff[i].actionTotal = Rules.investigateMinutes
         staff[i].actionDone = 0
         staff[i].stamina = max(4, staff[i].stamina - Rules.investigateStamina)
-        setNotice("\(staffName(i)) — \(Dialogue.ack()) \(nodeLabel(staff[i].node))에서 탐문수사를 시작합니다.")
+        setNotice("\(staffName(i)) — \(Dialogue.ack(staff: i)) \(nodeLabel(staff[i].node))에서 탐문수사를 시작합니다.")
     }
 
     func commandSearchHideout(_ i: Int) {
@@ -1185,16 +1197,16 @@ final class GameModel: ObservableObject {
             setNotice("\(staffName(i)) — 아지트 수색은 이미 끝났습니다. 다른 지시를 내려 주십시요.")
             return
         }
-        guard staff[i].stamina >= Rules.minStaminaToAct else {
+        guard staff[i].stamina >= Rules.minStaminaToAct && fatigueTier(i) < 4 else {
             enqueue("체력 소진", image: faceName(i),
-                    message: Dialogue.pick(1250, fallback: "보스, 더이상의 일은 할수가 없습니다. 쉴수있게 해주십시요!"), focus: staff[i].node)
+                    message: Dialogue.refusalLine(staff: i, fallback: "보스, 더이상의 일은 할수가 없습니다. 쉴수있게 해주십시요!"), focus: staff[i].node)
             return
         }
         staff[i].status = 4
         staff[i].actionTotal = Rules.searchMinutes
         staff[i].actionDone = 0
         staff[i].stamina = max(4, staff[i].stamina - Rules.searchStamina)
-        setNotice("\(staffName(i)) — \(Dialogue.ack()) \(nodeLabel(staff[i].node)) 지역의 아지트를 수색합니다.")
+        setNotice("\(staffName(i)) — \(Dialogue.ack(staff: i)) \(nodeLabel(staff[i].node)) 지역의 아지트를 수색합니다.")
     }
 
     func commandRest(_ i: Int) {
@@ -1232,7 +1244,7 @@ final class GameModel: ObservableObject {
         staff[i].actionTotal = Rules.interrogateMinutes
         staff[i].actionDone = 0
         staff[i].stamina = max(4, staff[i].stamina - Rules.interrogateStamina)
-        setNotice("\(staffName(i)) — \(Dialogue.ack()) 취조실에서 \(staff[i].underlingName ?? "부하")를 심문합니다.")
+        setNotice("\(staffName(i)) — \(Dialogue.ack(staff: i)) 취조실에서 \(staff[i].underlingName ?? "부하")를 심문합니다.")
     }
 
     // MARK: 검문소 설치 · 경찰대 유닛
@@ -1244,9 +1256,9 @@ final class GameModel: ObservableObject {
             setNotice("\(staffName(i)) — 이미 검문소가 운영 중입니다. 폐쇄·복귀 후 다시 설치할 수 있습니다.")
             return
         }
-        guard staff[i].stamina >= Rules.minStaminaToAct else {
+        guard staff[i].stamina >= Rules.minStaminaToAct && fatigueTier(i) < 4 else {
             enqueue("체력 소진", image: faceName(i),
-                    message: Dialogue.pick(1250, fallback: "보스, 너무 힘들어서 이일은 할수 없습니다."), focus: staff[i].node)
+                    message: Dialogue.refusalLine(staff: i, fallback: "보스, 너무 힘들어서 이일은 할수 없습니다."), focus: staff[i].node)
             return
         }
         selectedStaff = i
@@ -1261,9 +1273,9 @@ final class GameModel: ObservableObject {
             setNotice("\(staffName(i)) — 이미 검문소가 운영 중입니다.")
             return
         }
-        guard staff[i].stamina >= Rules.minStaminaToAct else {
+        guard staff[i].stamina >= Rules.minStaminaToAct && fatigueTier(i) < 4 else {
             enqueue("체력 소진", image: faceName(i),
-                    message: Dialogue.pick(1250, fallback: "보스, 너무 힘들어서 이일은 할수 없습니다."), focus: staff[i].node)
+                    message: Dialogue.refusalLine(staff: i, fallback: "보스, 너무 힘들어서 이일은 할수 없습니다."), focus: staff[i].node)
             return
         }
         staff[i].status = 7

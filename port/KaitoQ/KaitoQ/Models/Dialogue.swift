@@ -99,10 +99,27 @@ enum Dialogue {
         return arr[idx]
     }
 
-    /// 원작 "보스" 응답 변형(1114 블록)과 기존 1500 블록을 섞어 인사/응답을 고른다.
-    static func ack(fallback: String = "알겠습니다.") -> String {
-        if Bool.random() { return pick(1114, fallback: pick(1500, fallback: fallback)) }
+    /// 원작 명령 승낙 대사(1500 블록: 7명 × 2변형). `seg18:0x168e` — 등급(tier) < 4 이면 `1500 + 2×형사 + rand%2`.
+    /// (1114 블록은 거부·인사가 섞인 혼합 블록이므로 승낙 대사로 쓰지 않는다.)
+    static func ack(staff: Int? = nil, fallback: String = "알겠습니다.") -> String {
+        if let s = staff { return staffPair(1500, staff: s, fallback: fallback) }
         return pick(1500, fallback: fallback)
+    }
+
+    /// 원작 거부 대사(1250 블록: 7명 × 2변형). `seg18:0x168e` — 등급(tier) ≥ 4 이면 `1250 + 2×형사 + rand%2`.
+    static func refusalLine(staff: Int, fallback: String = "보스, 너무 힘들어서 이일은 할수 없습니다.") -> String {
+        staffPair(1250, staff: staff, fallback: fallback)
+    }
+
+    /// 원작 형사별 2변형 블록 조회: `base + 2×형사 + rand%2` (seg18:0x168e, seg11:0x26c7 계열과 동일한 인덱싱).
+    static func staffPair(_ base: Int, staff: Int, _ args: [String: String] = [:], fallback: String = "") -> String {
+        let arr = lines(base)
+        let s = min(max(staff, 0), 6)
+        let idx = s * 2 + Int.random(in: 0..<2)
+        guard idx < arr.count, !arr[idx].trimmingCharacters(in: .whitespaces).isEmpty else {
+            return pick(base, args, fallback: fallback)
+        }
+        return format(arr[idx], args)
     }
 
     /// 원작 형사별 컨디션 대사(5700 블록: 7명 × 5등급 × 2변형 = 평면 70줄).

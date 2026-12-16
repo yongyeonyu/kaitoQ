@@ -433,3 +433,22 @@ SIMCTL_CHILD_KAITOQ_DEBUG=game xcrun simctl launch <UDID> com.kaitoq.ios
   - iPhone 18 Pro(`screenshots_iphone18_v2/`): `ui9_ip_dlg_pixel_DLGSLCT.png`, `ui9_ip_strings_mfc.png`, `ui9_ip_gallery_chrome.png`, `ui9_ip_menu_dim.png`.
   - Release 실기기 빌드 성공 → iPhone 11 Pro(00008030-001628201AD2802E) 설치·실행 확인(MFC 크롬 PNG 36종·`mfc_strings.json` 번들 포함). iPad Pro·iPhone 18 Pro Max는 여전히 오프라인(unavailable).
 - **문서**: 본 절 및 `LIMITATIONS.md` 7차 갱신.
+
+### 8.13 리엔지니어링 마무리 — 원작 명령 거부/승낙 규칙(seg18:0x168e) 확정·이식 (v3 후속 8)
+- **① 원작 규칙 확정** (`seg18:0x168e`, CStaff 가상 메서드)
+  - `tier = seg54:0x1636(staff)`(피로 게이지 0..4 등급)을 먼저 계산하고, `tier < 4`이면 **승낙 블록 1500**(14줄: "알겠습니다."·"네, 보스." 등), `tier ≥ 4`이면 **거부 블록 1250**(14줄: "보스 너무 힘들어서 이일은 할수 없습니다."·"피로가 쌓여할수 없습니다." 등)을 고른다.
+  - 두 블록 모두 인덱스는 `base + 2×형사 + rand()%2`(형사 1명당 전용 2줄). 대사 출력은 `seg11:0x7476`(표시 큐 enqueue) → `seg21:0x10fc`(발화) → 자기 가상 메서드 `es:[bx+0x34]` 호출 순서.
+  - **1114 블록은 승낙 대사가 아니다**: 1114~1134 구간은 "할수없습니다" 거부·"안녕하세요.보스" 인사·"해야합니까?" 되묻기가 섞인 혼합 블록(21줄)으로, 기존 포트 `Dialogue.ack()`이 이를 승낙 대사에 섞어 쓰던 것을 폐기했다.
+  - 문자열 블록 1500·1250의 다른 참조(seg18:0x1635·0x179d·0x1916)는 모두 같은 함수의 분기 경로(`add ax, 0x4e2`=1250 / `add ax, 0x5dc`=1500)이며, 거부 대사 블록은 1250이 유일하다.
+- **② 포트 적용** (`Models/Dialogue.swift`, `Models/GameModel.swift`)
+  - `Dialogue.staffPair(base:staff:)` = `arr[2×형사 + rand%2]`(원작 인덱싱), `Dialogue.ack(staff:)` = 1500 블록 staffPair, `Dialogue.refusalLine(staff:)` = 1250 블록 staffPair. 1114 혼합 제거.
+  - 명령 게이트 5곳(이동·아지트 수색·검문소 요청/설치 = `minStaminaToAct`, 탐문 = `minStaminaToInvestigate`)에 원작 거부 조건 `fatigueTier(i) < 4`를 추가. 즉 게이지 등급 4(≈상한의 80% 이상)이면 체력과 무관하게 원작 거부 대사(1250, 형사별 2줄)가 뜬다.
+  - 명령 승낙 시 대사 4곳(`commandMove`·`commandInvestigate`·`commandSearchHideout`·`commandInterrogate`)은 `Dialogue.ack(staff: i)`(1500 블록 형사별 2줄)로 교체.
+  - 디버그 훅 `refuse`: `debugShowRefusal()` — 0번 형사 게이지를 상한으로 채우고 탐문 명령 → 거부 대사 창 표시(`[REFUSE] staff=이원일 gauge=27500 tier=4 stamina=100`, `event=true`).
+- **검증**
+  - 시뮬레이터 Debug `BUILD SUCCEEDED`; `BalanceSim` 5개 시나리오×2판 **10/10 승리**(등급≥4 거부 게이트 적용 후: MP01 60·170분, MP02 40·40분, MP03 80·80분, MP04 80·80분, MP05 80·180분 — 거부로 일부 판이 길어지지만 5.2일 제한 내 100% 승리 유지).
+  - `[FATIGUE]` 로그 24줄 실측(레벨 0→9, 등급 0→4, 임계 호소·하품·잡담 정상).
+  - 거부 대사 창 스크린샷: iPad `screenshots_v2/ui10_refuse.png`, iPhone 18 Pro `screenshots_iphone18_v2/ui10_ip_refuse.png` — 이원일(0번) 얼굴 + "..불가능 합니다. 보스. 피로가 쌓여할수 없습니다."(1250 블록 인덱스 1 = `2×0+1`) 확인.
+  - Release 실기기 빌드 성공 → iPhone 11 Pro(00008030-001628201AD2802E) 재설치·실행 확인.
+- **남은 포트 설계값(원작 대응 수치 없음 — 확정)**: 원작 형사 테이블은 `attrs4`(경로 비용)·`timer3`(게이지 상한)·`ability3`(하품/발화/말걸기) 3종뿐이며 체력 0~100·예감 1~5 필드는 존재하지 않는다. 따라서 `drainRate`(이동 체력 소모), `restRecoverPerMinute`(휴식 회복), `insight`(체포·검문 확률 보정), `minStaminaToAct/Investigate`(체력 게이트)는 포트 설계값으로 남으며, 원작의 실제 자원은 피로 게이지(level 0~9·tier 0~4)이고 거부 판정·컨디션 대사·자율 발언·하품은 전부 이 게이지로 동작한다. 이 구분을 `LIMITATIONS.md` 8차에 명시했다.
+- **문서**: 본 절 및 `LIMITATIONS.md` 8차 갱신.

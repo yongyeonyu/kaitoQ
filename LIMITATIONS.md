@@ -1,6 +1,6 @@
 # 괴도Q iPad/iPhone 포트 — 원작 대비 한계 분석
 
-작성일: 2026-12-16 (7차 갱신: 남은 한계 마무리 — 원작 피로 게이지(timer3) 소비·MFC 크롬 36종/문자열 84개 반영·DLG*.RPD 픽셀 위젯·iPhone 딤/GameOver 페이드 검증 · 6차: 형사 테이블 규칙·Ctrl+Shift+A·ACT 페이드·원작 다이얼로그) · 이전 5차: 미사용 원작 게임 문자열 151개 배선·문자열 ID 교정 · 4차: DET.EXE NE 리소스·데이터 세그먼트 RE 반영 · 대상: `port/KaitoQ` (v3) · 근거: `work/image/fs/GAME/DET.EXE`(Win16 NE), `work/image/fs/GAME/DATA/*.DET`·`*.ACT`, `work/re/det_menu.json`, `work/re/det_stringtable.json`(1,120개), `work/re/det_dialogs.json`, `work/re/ne_resources.json`, `work/re/rpd_png/*`(145장), `Resources/Audio/*`(24개), `port/logs/*`, 포트 Swift 소스 실측
+작성일: 2026-12-16 (8차 갱신: 리엔지니어링 마무리 — 원작 명령 거부/승낙 규칙(seg18:0x168e) 확정·이식, 거부 게이트 tier≥4 · 7차: 원작 피로 게이지(timer3) 소비·MFC 크롬 36종/문자열 84개 반영·DLG*.RPD 픽셀 위젯·iPhone 딤/GameOver 페이드 검증 · 6차: 형사 테이블 규칙·Ctrl+Shift+A·ACT 페이드·원작 다이얼로그) · 이전 5차: 미사용 원작 게임 문자열 151개 배선·문자열 ID 교정 · 4차: DET.EXE NE 리소스·데이터 세그먼트 RE 반영 · 대상: `port/KaitoQ` (v3) · 근거: `work/image/fs/GAME/DET.EXE`(Win16 NE), `work/image/fs/GAME/DATA/*.DET`·`*.ACT`, `work/re/det_menu.json`, `work/re/det_stringtable.json`(1,120개), `work/re/det_dialogs.json`, `work/re/ne_resources.json`, `work/re/rpd_png/*`(145장), `Resources/Audio/*`(24개), `port/logs/*`, 포트 Swift 소스 실측
 
 ## 0. 요약 지표
 
@@ -60,7 +60,8 @@
   - 기본 규칙 5개 시나리오 × 10판 = **50/50 승리(100%)**, 시나리오별 평균 승리 소요 0.9~2.2시간(제한 5.2일). 전 시나리오 완주(승리 엔딩 도달) 확인.
   - 튜닝 실험(Q 이동 15~40분, 교란 0.35~0.6/시간·90~360분, 초기 교란 60~240분, 체포 0.50~0.58): 승률 83~100%, 평균 3.6~8.9시간, 패배 사유는 [Q] 출구 도주.
   - **결론**: 5일 제한 내 승리는 충분히 가능하나, 최적 플레이 기준 난이도는 낮다(탐지기 추적·7명 집결·탐문→제보→취조 경로가 빠름). 밸런스 상수는 모두 `Rules`의 `static var`로 노출되어 있고 `BalanceSim.apply(config:)`/`KAITOQ_SIM_CONFIGS`로 재조정·재검증할 수 있다.
-- **7차 갱신 — timer3(피로 게이지) 소비 규칙 확정**: `seg11:0x17fc`(게이지 ±delta, `0..idleMs` 클램프), `seg54:0x1a86·0x2ae8·0x1636`(0..255 환산 → level 0..9 / tier 0..4), `seg18:0x1313`(컨디션 대사 `5700+10i+2tier+r`), `seg11:0x25ea~0x2681`(하품 `"Z zzzzz"`·`level≥7`·`idleCount≥yawnCount`·`level<5` 해제), `seg11:0x2686~0x26f4`(잡담 `1200+2i+r`·`level≤2`·`idleCount≥4`·1/128), `seg11:0x17fc` 임계 호소 `2000/2100/2200+2i+r`. 포트는 `staffFatigue/staffIdleTicks/staffYawned` + `Dialogue.fatigue*`로 이식(1틱=1초, 원작 10Hz 가정 delta×10). **컨디션 등급·자율 발언·하품은 이제 원작 게이지 기반**이며, 체력 감소/회복(`drainRate`·`restRecoverPerMinute`)과 예감(`insight`) 확률 보정만 포트 설계값으로 남는다.
+- **8차 갱신 — 원작 명령 거부/승낙 규칙 확정**: `seg18:0x168e`는 `tier=seg54:0x1636(staff)`를 계산해 `tier < 4`이면 승낙 블록 **1500**(14줄), `tier ≥ 4`이면 거부 블록 **1250**(14줄)을 `base + 2×형사 + rand()%2` 인덱스로 발화한다. 1114 블록은 거부·인사·되묻기 혼합 블록(21줄)이라 승낙 대사로 쓰지 않는다. 포트는 `Dialogue.staffPair(base:staff:)`·`ack(staff:)`(1500)·`refusalLine(staff:)`(1250)로 정리하고, 명령 게이트 5곳에 원작 거부 조건 `fatigueTier(i) < 4`를 추가했다(등급 4 ≈ 게이지 80% 이상). 검증: BalanceSim 10/10 승리 유지, 거부 대사 창 스크린샷(`ui10_refuse.png`·`ui10_ip_refuse.png`), 디버그 훅 `refuse`. **원작에는 체력 0~100·예감 1~5 필드가 없으며**(형사 테이블은 attrs4·timer3·ability3 3종뿐) `drainRate`·`restRecoverPerMinute`·`insight`·`minStaminaToAct/Investigate`는 포트 설계값으로 확정한다. 원작의 실제 자원은 피로 게이지(level 0~9·tier 0~4)이고 거부 판정·컨디션 대사·자율 발언·하품이 모두 이 게이지로 동작한다.
+- **7차 갱신 — timer3(피로 게이지) 소비 규칙 확정**: `seg11:0x17fc`(게이지 ±delta, `0..idleMs` 클램프), `seg54:0x1a86·0x2ae8·0x1636`(0..255 환산 → level 0..9 / tier 0..4), `seg18:0x1313`(컨디션 대사 `5700+10i+2tier+r`), `seg11:0x25ea~0x2681`(하품 `"Z zzzzz"`·`level≥7`·`idleCount≥yawnCount`·`level<5` 해제), `seg11:0x2686~0x26f4`(잡담 `1200+2i+r`·`level≤2`·`idleCount≥4`·1/128), `seg11:0x17fc` 임계 호소 `2000/2100/2200+2i+r`. 포트는 `staffFatigue/staffIdleTicks/staffYawned` + `Dialogue.fatigue*`로 이식(1틱=1초, 원작 10Hz 가정 delta×10). **컨디션 등급·자율 발언·하품·명령 거부 판정(8차)은 원작 게이지 기반**이며, 체력 감소/회복(`drainRate`·`restRecoverPerMinute`)과 예감(`insight`) 확률 보정·체력 게이트 수치만 포트 설계값으로 남는다.
 - 남은 한계: 원작 수치가 확인되지 않는 한 난이도는 **포트 설계값**이다.
 
 ### E. 마스크(`MSKR/MSKS/MSKT`) — 지형 판정에 사용
@@ -107,7 +108,7 @@
 | ⑥ | 비트맵 `0x8002`·커서·아이콘·ACT 팔레트 17개 | MFC 툴바 160×15, 화살표 31×17×5 등은 MFC 프레임워크 크롬. ACT 팔레트 17개(768B): `OPENPAL0/1/2`=타이틀 3단계 페이드(`seg40:0x5e1`), `ENDMSG1..6`=엔딩 페이드 6단계(`seg39:0x2b2`), `ENDING`=엔딩, `DET_00..03`=지도 명도 변주(`DET_03` 기준 −12.4%), `MPWHITE`=전백 플래시, `BLACK`=전흑 | **페이드/명도 연출 이식(6차 갱신)**: `palette_fades.json`(휘도 기반 단계) + `DarknessOverlay`/`FlashOverlay` — 타이틀 3단계 페이드 인, 모달 열림 시 지도 디밍(DET_03), 엔딩 MPWHITE 플래시→ENDMSG 6단계, 게임오버 BLACK 페이드. **MFC 크롬 36종 추출 완료(7차)**: `work/re/gen_chrome.py` → `MFCBMP_*` 8(툴바 `8002` 160×15, `f90d..f912` 좌우 버튼 5상태, `809c` 체커)·`MFCCUR_*` 27(hotspot·AND 마스크 디코드)·`MFCICON_8001`(Q 아이콘 4bpp), 자료실 그룹 추가. 모던 UI 적용은 하지 않음(보존·열람용) |
 | ⑦ | 다이얼로그 `0x8005` 23개 | 32868 About, 32869 지도 최대 크기 선택(슈퍼 VGA 800×600 / VGA 640×480), 33078 지도의 선택(시나리오 5 + 취소 + 주의문), 32923 확인 등 — DLU 좌표·컨트롤·문구 전량 파싱(`det_dialogs.json`) | 문구는 About·확인 계열에 반영. **게임 고유 4종 레이아웃을 DLU×2px로 재현(6차)**: `orig_dialogs.json` + `OriginalDialogView`. **DLG*.RPD 원본 픽셀 9종을 터치 히트영역 위젯으로 재사용(7차)**: `PixelDialogs`/`OriginalPixelDialogView`, 뷰어 "원작 픽셀 RPD (9종)" 탭·`KAITOQ_DIALOG=<RPD명>` |
 
-- 남은 한계(7차 갱신): ~~⑤ 형사 테이블 의미 확정·규칙 반영~~ **완료**, ~~timer3 피로 게이지 소비 규칙~~ **완료(7차)**, ~~③ `Ctrl+Shift+A`~~ **완료**, ~~⑥ ACT 팔레트 페이드·밝기 연출~~ **완료**, ~~⑦ 원작 다이얼로그 레이아웃~~ **완료**, ~~② 미사용 게임 문자열 151개 배선~~ **완료**, ~~⑥ MFC 크롬(툴바 8·커서 27·아이콘 1) 추출~~ **완료(7차 — 자료실 수록)**, ~~② MFC 문자열 84개~~ **완료(7차 — 문자열 보관함 수록)**, ~~`DLG*.RPD` 픽셀 UI 위젯화~~ **완료(7차 — 9종 터치 위젯)**. 남은 것은 ① 추출한 MFC 크롬의 모던 UI 실제 적용(원작 툴바는 MFC 기본 크롬이라 실익 없음 — 보존만), ② `drainRate`·`insight` 등 체력·예감 수치(원작 표에 대응 값 없음 — 포트 설계값), ③ 실기기 장시간 수동 플레이 검증(자동 플레이로 대체), ④ 오프라인 기기(iPad Pro·iPhone 18 Pro Max) 재설치뿐이다.
+- 남은 한계(8차 갱신): ~~⑤ 형사 테이블 의미 확정·규칙 반영~~ **완료**, ~~timer3 피로 게이지 소비 규칙~~ **완료(7차)**, ~~③ `Ctrl+Shift+A`~~ **완료**, ~~⑥ ACT 팔레트 페이드·밝기 연출~~ **완료**, ~~⑦ 원작 다이얼로그 레이아웃~~ **완료**, ~~② 미사용 게임 문자열 151개 배선~~ **완료**, ~~⑥ MFC 크롬(툴바 8·커서 27·아이콘 1) 추출~~ **완료(7차 — 자료실 수록)**, ~~② MFC 문자열 84개~~ **완료(7차 — 문자열 보관함 수록)**, ~~`DLG*.RPD` 픽셀 UI 위젯화~~ **완료(7차 — 9종 터치 위젯)**. ~~명령 거부/승낙 규칙(seg18:0x168e)~~ **완료(8차 — 1500 승낙/1250 거부, `2i+rand%2`, 거부 게이트 tier≥4)**. 남은 것은 ① 추출한 MFC 크롬의 모던 UI 실제 적용(원작 툴바는 MFC 기본 크롬이라 실익 없음 — 보존만), ② `drainRate`·`insight` 등 체력·예감 수치(원작 표에 대응 값 없음 — 포트 설계값으로 확정, 8차), ③ 실기기 장시간 수동 플레이 검증(자동 플레이로 대체), ④ 오프라인 기기(iPad Pro·iPhone 18 Pro Max) 재설치뿐이다.
 
 ## 2. 개선 우선순위 제안
 
@@ -130,4 +131,5 @@
 | P3 | 원작 피로 게이지(timer3) 소비 — 컨디션 등급·임계 호소·하품·잡담 | **완료(7차)** | 원작 형사 연출 고증 | 중 |
 | P3 | MFC 크롬 36종(툴바·커서·아이콘) 추출·자료실 수록 + MFC 문자열 84개 보관함 | **완료(7차)** | 원작 리소스 보존 | 하 |
 | P3 | DLG*.RPD 픽셀 위젯 9종(터치 히트영역) | **완료(7차)** | 원작 UI 체험 | 중 |
+| P3 | 원작 명령 거부/승낙 규칙(seg18:0x168e) — 1500 승낙·1250 거부, `2i+rand%2`, 거부 게이트 tier≥4 | **완료(8차)** | 원작 대사·판정 고증 | 중 |
 | P3 | 난이도 상향(원작 수치 확인 시) | 미정 | 원작 고증 | 중 |
